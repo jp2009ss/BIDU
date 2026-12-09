@@ -61,4 +61,4 @@ export async function handleWaitlist(req: Request, env = (key: string) => Deno.e
     return r.ok ? reply(200,{accepted:true}) : reply(503,{error:"unavailable"});
   } catch { return reply(503,{error:"unavailable"}); }
 }
-if (import.meta.main) Deno.serve(handleWaitlist);
+if (import.meta.main) Deno.serve(req => handleWaitlist(req));
