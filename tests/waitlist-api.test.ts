@@ -1,0 +1,14 @@
+import {handleWaitlist} from "../supabase/functions/waitlist/index.ts";
+const origin="https://bidu.onrender.com";
+const env=(key:string)=>({BIDU_ALLOWED_ORIGINS:origin,SUPABASE_URL:"https://example.invalid",SUPABASE_SERVICE_ROLE_KEY:"fake-key",BIDU_TURNSTILE_SECRET:"fake-secret"} as Record<string,string>)[key];
+const valid={nome:"Teste BIDU",email:"teste@example.com",whatsapp:"11900000000",perfil:"Tutor",consent:true,captcha:"token"};
+const req=(body:unknown, from=origin)=>new Request("https://example.invalid/waitlist",{method:"POST",headers:{"Content-Type":"application/json",Origin:from},body:JSON.stringify(body)});
+function check(value:unknown, expected:unknown){if(value!==expected)throw Error("expected "+expected+" got "+value);}
+function mock(quota=true,captcha=true){const calls:string[]=[];const fn:typeof fetch=async (input,init)=>{const url=String(input);calls.push(url);if(url.includes("/rpc/"))return Response.json(quota);if(url.includes("siteverify"))return Response.json({success:captcha,action:"waitlist",hostname:"bidu.onrender.com"});if(url.includes("select=id"))return new Response(null,{headers:{"content-range":"0-0/1"}});if(url.includes("on_conflict=email")){const data=JSON.parse(String(init?.body));check(data.whatsapp,"5511900000000");check(data.consent_version,"waitlist-v3");return new Response(null,{status:201});}throw Error("unexpected call");};return {calls,fn};}
+Deno.test("reject foreign origin before backend",async()=>{const m=mock();const r=await handleWaitlist(req(valid,"https://foreign.invalid"),env,m.fn);check(r.status,403);check(r.headers.has("access-control-allow-origin"),false);check(m.calls.length,0);});
+Deno.test("invalid fields and consent rejected without quota",async()=>{for(const bad of [{nome:"A"},{email:"x"},{whatsapp:"123"},{consent:false},{captcha:""},{perfil:"Admin"}]){const m=mock();check((await handleWaitlist(req({...valid,...bad}),env,m.fn)).status,400);check(m.calls.length,0);}});
+Deno.test("quota exhausted",async()=>{const m=mock(false);check((await handleWaitlist(req(valid),env,m.fn)).status,429);check(m.calls.length,1);});
+Deno.test("invalid captcha never writes",async()=>{const m=mock(true,false);check((await handleWaitlist(req(valid),env,m.fn)).status,400);check(m.calls.length,2);});
+Deno.test("valid captcha inserts and confirms",async()=>{const m=mock();const r=await handleWaitlist(req(valid),env,m.fn);check(r.status,200);check((await r.json()).accepted,true);check(m.calls.length,3);});
+Deno.test("counter returns aggregate only",async()=>{const m=mock();const r=await handleWaitlist(new Request("https://example.invalid",{headers:{Origin:origin}}),env,m.fn);check(r.status,200);check((await r.json()).count,1);});
+Deno.test("missing secret fails closed",async()=>{const m=mock();check((await handleWaitlist(req(valid),k=>k==="BIDU_TURNSTILE_SECRET"?undefined:env(k),m.fn)).status,503);check(m.calls.length,0);});

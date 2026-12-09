@@ -6,12 +6,13 @@
   const endpoint = config.endpoint || "";
   const configured = Boolean(config.turnstileSiteKey) && /^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/waitlist$/.test(endpoint);
   const params = new URLSearchParams(location.search);
+  const tag = value => /^[a-zA-Z0-9_-]{1,100}$/.test(value || "") ? value : "";
   try { localStorage.removeItem("lastLead"); } catch {}
   async function request(method, data) {
     if (!configured) throw new Error("Lista temporariamente indisponível.");
     const response = await fetch(endpoint, {
       method, headers: data ? {"Content-Type":"application/json"} : {}, cache:"no-store",
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(22000),
       ...(data ? {body:JSON.stringify(data)} : {})
     });
     if (response.status === 429) throw new Error("Muitas tentativas. Aguarde um minuto e tente novamente.");
@@ -21,18 +22,19 @@
   async function refreshCount() {
     try {
       const {count} = await request("GET");
-      if (!Number.isSafeInteger(count) || count < 0) return;
+      if (!Number.isSafeInteger(count) || count < 0) throw new Error("Contador indisponível");
       $("n").textContent = count.toLocaleString("pt-BR");
       $("srn").textContent = count + " pessoas na lista";
       $("first").hidden = count !== 0;
       const pct = Math.min(100,count / 200 * 100) + "%";
       $("mk").style.left = pct; $("done").style.width = pct;
-    } catch { $("n").textContent = "—"; }
+    } catch { $("n").textContent = "—"; $("srn").textContent = "Contador indisponível"; $("first").hidden = true; }
   }
   $("openFormBtn").addEventListener("click", () => {
     $("intro-view").style.display = "none";
     $("form-section").style.display = "block";
     $("nome").focus();
+    loadCaptcha();
     if (!configured) status.textContent = "A lista de espera ainda não está disponível.";
   });
   $("backBtn").addEventListener("click", () => {
@@ -42,11 +44,13 @@
   });
   let widget;
   let ready = false;
-  if (configured) {
+  function loadCaptcha() {
+    if (!configured || widget !== undefined || document.getElementById("turnstile-loader")) return;
     const script=document.createElement("script");
+    script.id="turnstile-loader";
     script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     script.onload=()=>{widget=window.turnstile.render("#captcha",{sitekey:config.turnstileSiteKey,action:"waitlist",callback:()=>{ready=true;submit.disabled=busy;},"expired-callback":()=>{ready=false;submit.disabled=true;},"error-callback":()=>{ready=false;submit.disabled=true;status.textContent="Verificação indisponível. Recarregue a página.";}});};
-    script.onerror=()=>{status.textContent="Verificação indisponível.";};
+    script.onerror=()=>{script.remove();status.textContent="Verificação indisponível. Volte e tente novamente.";};
     document.head.append(script);
   }
   submit.disabled = true;
@@ -63,8 +67,8 @@
       whatsapp: String(f.get("whatsapp")).replace(/\D/g,""),
       email: String(f.get("email")).trim().toLowerCase(),
       perfil: f.get("perfil"), consent: f.get("consent") === "on",
-      source: (params.get("utm_source") || "direto").slice(0,100),
-      campaign: (params.get("utm_campaign") || "").slice(0,100)
+      source: tag(params.get("utm_source")) || "direto",
+      campaign: tag(params.get("utm_campaign"))
     };
     if (data.nome.length < 2 || !/^(?:55)?[1-9][0-9][0-9]{8,9}$/.test(data.whatsapp)) {
       status.textContent = "Confira seu nome e telefone com DDD."; return;

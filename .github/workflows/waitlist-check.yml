@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'lista*'
+      - 'index.html'
+      - 'script.js'
+      - 'privacidade.html'
+      - 'termos.html'
       - 'waitlist-config.js'
       - 'supabase/**'
       - 'tests/**'
@@ -15,4 +19,8 @@ jobs:
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
-      - run: node --check lista.js && node --check waitlist-config.js && node --test tests/waitlist.test.cjs
+      - run: node --check script.js && node --check lista.js && node --check waitlist-config.js && node --test tests/waitlist.test.cjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.5.6
+      - run: deno test tests/waitlist-api.test.ts

@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Bidu – Lista de espera & Cadastro</title>
     <meta name="description" content="Entre na lista de espera do Bidu e seja avisado quando os passeios para o seu pet começarem.">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data:; script-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com https://connect.facebook.net https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://connect.facebook.net https://wa.me https://osukasuaygeqkxehmcux.supabase.co https://challenges.cloudflare.com;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://osukasuaygeqkxehmcux.supabase.co https://challenges.cloudflare.com;">
+    <meta name="referrer" content="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;600&display=swap">
@@ -41,7 +42,8 @@
       <!-- Formulário de Captura (Lead / CRM / WhatsApp / Planilha) -->
       <section id="form-section" class="form-card" style="display:none;">
         <h2>Cadastre-se na Lista VIP</h2>
-        <p>Preencha seus dados para receber o acesso antecipado e falar direto com nossa equipe.</p>
+        <p role="note">Ambiente de validação: use apenas dados fictícios até a confirmação da identificação e do contato oficial.</p>
+        <p>Preencha os dados de teste para validar o acesso antecipado.</p>
 
         <form id="leadForm" class="lead-form" method="post">
           <div class="field">
@@ -66,7 +68,7 @@
 
           <div class="consent">
             <input type="checkbox" id="consent" name="consent" required>
-            <label for="consent">Li e concordo com a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a> e aceito receber comunicações do Bidu.</label>
+            <label for="consent">Li a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a> e autorizo o registro para a lista de espera e avisos de lançamento.</label>
           </div>
 
           <div id="captcha"></div>
@@ -79,7 +81,7 @@
 
         <div id="successMessage" hidden class="success-box">
           <h3>Solicitação recebida!</h3>
-          <p>Sua solicitação foi processada. O WhatsApp é apenas um canal complementar.</p>
+          <p>Sua solicitação foi processada. Obrigado pelo interesse no Bidu!</p>
           <div class="form-actions" style="justify-content: center;">
             <a id="waLink" hidden class="btn" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a>
             <a href="index.html" class="btn ghost">Voltar ao início</a>
@@ -94,7 +96,7 @@
         <p>Projeto Bidu • identificação empresarial pendente de validação</p>
       </footer>
     </main>
-    <script src="cookies.js"></script>
+    
     <script src="waitlist-config.js"></script>
     <script src="lista.js"></script>
   </body>

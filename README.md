@@ -25,3 +25,6 @@ Plataforma de passeios para pets com acompanhamento ao vivo. O Bidu conecta tuto
 
 ## Proteção anti-bot
 Aplicar supabase/waitlist-rate-limit.sql após o schema inicial. Limite global atômico por minuto: 20 POST e 120 GET, sem guardar IP. Pode bloquear usuários legítimos sob abuso; não é proteção DDoS. Criar widget Cloudflare Turnstile gratuito, restringir hostname, adicionar chave pública em waitlist-config.js e segredo BIDU_TURNSTILE_SECRET exclusivamente nas Edge Function Secrets. Configurar BIDU_ALLOWED_ORIGINS com origens exatas. Sem segredo ou origem, a função falha fechada. Não habilitar frontend antes de testes HTTP e revisão jurídica.
+
+## Revisão final (piloto)
+O site no Render está em validação: usar somente dados fictícios. Não abrir comercialmente antes de confirmar controlador, contato, retenção, transferência internacional e revisão jurídica. Aplicar supabase/waitlist-hardening.sql após as duas migrações anteriores. Versão de consentimento v3 mantém registros v2 sem reescrever histórico. Limite global de escrita é consumido apenas após validação sintática e presença de token, antes de verificar Turnstile; ainda pode ser esgotado por tokens falsos. Não constitui proteção DDoS. Não habilitar Meta Pixel sem gestão de revogação e revisão de privacidade.

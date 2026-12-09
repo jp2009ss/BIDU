@@ -13,7 +13,7 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // true: o cachorro anda mesmo com "reduzir movimento" ligado no sistema (há botão para pausar).
 // false: quem pediu menos movimento vê o cachorro parado no parque.
-const DOG_ALWAYS_MOVES = true;
+const DOG_ALWAYS_MOVES = false;
 
 if (reduceMotion) {
   const mk = document.getElementById("mk");
