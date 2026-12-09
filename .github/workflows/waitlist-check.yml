@@ -1,0 +1,18 @@
+name: Waitlist checks
+on:
+  pull_request:
+    paths:
+      - 'lista*'
+      - 'waitlist-config.js'
+      - 'supabase/**'
+      - 'tests/**'
+      - '.github/workflows/waitlist-check.yml'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --check lista.js && node --check waitlist-config.js && node --test tests/waitlist.test.cjs

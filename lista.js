@@ -1,111 +1,76 @@
-// Bidu: lista de espera e captura de leads
-
-function initBidu() {
-  const COUNT = 0;                          // número atual de pessoas na lista
-  const GOAL = 200;                         // meta da barra
-  const WHATSAPP_NUMBER = "5511999999999";  // TROQUE pelo número real (com 55 + DDD)
-
-  // Elementos da página
-  const n = document.getElementById("n");
-  const srn = document.getElementById("srn");
-  const mk = document.getElementById("mk");
-  const done = document.getElementById("done");
-  const first = document.getElementById("first");
-  const goalTxt = document.getElementById("goalTxt");
-  const introView = document.getElementById("intro-view");
-  const formSection = document.getElementById("form-section");
-  const leadForm = document.getElementById("leadForm");
-  const openFormBtn = document.getElementById("openFormBtn");
-  const backBtn = document.getElementById("backBtn");
-  const successMessage = document.getElementById("successMessage");
-  const waLinkEl = document.getElementById("waLink");
-
-  // 1. UTMs da campanha
-  const params = new URLSearchParams(window.location.search);
-  const utms = {
-    source: params.get("utm_source") || "direto",
-    medium: params.get("utm_medium") || "web",
-    campaign: params.get("utm_campaign") || "nenhuma",
-    content: params.get("utm_content") || "",
-    ref: document.referrer || ""
-  };
-
-  // 2. Contador e barra
-  if (srn) srn.textContent = COUNT + " pessoas na lista";
-  if (goalTxt) goalTxt.textContent = "Meta: " + GOAL + " pessoas";
-  if (first) first.hidden = COUNT !== 0;
-
-  const pct = Math.min(1, COUNT / GOAL);
-  function draw(t) {
-    if (n) n.textContent = Math.round(COUNT * t).toLocaleString("pt-BR");
-    const p = pct * t * 100;
-    if (mk) mk.style.left = p + "%";
-    if (done) done.style.width = p + "%";
+// Captura de interessados: nenhuma informação pessoal é persistida no navegador.
+(() => {
+  const config = window.BIDU_WAITLIST || {};
+  const $ = id => document.getElementById(id);
+  const form = $("leadForm"), submit = $("submitWhatsapp"), status = $("formStatus");
+  const endpoint = config.endpoint || "";
+  const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/waitlist$/.test(endpoint);
+  const params = new URLSearchParams(location.search);
+  try { localStorage.removeItem("lastLead"); } catch {}
+  async function request(method, data) {
+    if (!configured) throw new Error("Lista temporariamente indisponível.");
+    const response = await fetch(endpoint, {
+      method, headers: {"Content-Type":"application/json"}, cache:"no-store",
+      signal: AbortSignal.timeout(15000),
+      ...(data ? {body:JSON.stringify(data)} : {})
+    });
+    if (!response.ok) throw new Error("Não foi possível concluir. Tente novamente.");
+    return response.json();
   }
-
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || COUNT === 0) {
-    draw(1);
-  } else {
-    draw(0);
-    const start = performance.now(), dur = 1400;
-    (function step(now) {
-      const k = Math.min(1, (now - start) / dur);
-      draw(1 - Math.pow(1 - k, 3));
-      if (k < 1) requestAnimationFrame(step);
-    })(start);
+  async function refreshCount() {
+    try {
+      const {count} = await request("GET");
+      if (!Number.isSafeInteger(count) || count < 0) return;
+      $("n").textContent = count.toLocaleString("pt-BR");
+      $("srn").textContent = count + " pessoas na lista";
+      $("first").hidden = count !== 0;
+      const pct = Math.min(100,count / 200 * 100) + "%";
+      $("mk").style.left = pct; $("done").style.width = pct;
+    } catch { $("n").textContent = "—"; }
   }
-
-  // 3. Formulário
-  if (openFormBtn) {
-    openFormBtn.onclick = (e) => {
-      e.preventDefault();
-      if (introView) introView.style.display = "none";
-      if (formSection) formSection.style.display = "block";
-      if (typeof fbq === "function") fbq("track", "Lead", { step: "init" });
+  $("openFormBtn").addEventListener("click", () => {
+    $("intro-view").style.display = "none";
+    $("form-section").style.display = "block";
+    $("nome").focus();
+    if (!configured) status.textContent = "A lista de espera ainda não está disponível.";
+  });
+  $("backBtn").addEventListener("click", () => {
+    $("form-section").style.display = "none";
+    $("intro-view").style.display = "block";
+    $("openFormBtn").focus();
+  });
+  submit.disabled = !configured;
+  let busy = false;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy || !configured || !form.reportValidity()) return;
+    const f = new FormData(form);
+    const data = {
+      nome: String(f.get("nome")).trim(),
+      whatsapp: String(f.get("whatsapp")).replace(/\D/g,""),
+      email: String(f.get("email")).trim().toLowerCase(),
+      perfil: f.get("perfil"), consent: f.get("consent") === "on",
+      source: (params.get("utm_source") || "direto").slice(0,100),
+      campaign: (params.get("utm_campaign") || "").slice(0,100)
     };
-  }
-
-  if (backBtn) {
-    backBtn.onclick = (e) => {
-      e.preventDefault();
-      if (introView) introView.style.display = "block";
-      if (formSection) formSection.style.display = "none";
-    };
-  }
-
-  if (leadForm) {
-    leadForm.onsubmit = (e) => {
-      e.preventDefault();
-
-      const formData = new FormData(leadForm);
-      const data = {
-        nome: formData.get("nome"),
-        whatsapp: formData.get("whatsapp"),
-        email: formData.get("email"),
-        perfil: formData.get("perfil"),
-        ...utms,
-        timestamp: new Date().toISOString()
-      };
-
-      // Guarda uma cópia só neste navegador (não é um banco de dados)
-      try { localStorage.setItem("lastLead", JSON.stringify(data)); } catch (err) { /* ignora */ }
-
-      if (typeof fbq === "function") fbq("track", "Lead");
-
-      const msg = `Olá! Meu nome é ${data.nome} (${data.perfil}). Gostaria de entrar na lista VIP do Bidu! 🐾\nE-mail: ${data.email}`;
-      const waLink = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
-
-      leadForm.style.display = "none";
-      if (waLinkEl) waLinkEl.href = waLink;
-      if (successMessage) {
-        successMessage.hidden = false;
-        successMessage.style.display = "block";
+    if (data.nome.length < 2 || !/^(?:55)?[1-9][0-9][0-9]{8,9}$/.test(data.whatsapp)) {
+      status.textContent = "Confira seu nome e telefone com DDD."; return;
+    }
+    busy = true; submit.disabled = true; status.textContent = "Enviando...";
+    try {
+      const result = await request("POST",data);
+      if (result.accepted !== true) throw new Error("Resposta inválida");
+      form.reset(); form.hidden = true;
+      $("successMessage").hidden = false;
+      $("successMessage").setAttribute("tabindex","-1");
+      $("successMessage").focus();
+      if (/^55[1-9][0-9]{9,10}$/.test(config.whatsapp || "")) {
+        $("waLink").href = "https://wa.me/" + config.whatsapp;
+        $("waLink").hidden = false;
       }
-
-      // Abre direto no gesto do usuário (evita bloqueio de pop-up). Se bloquear, o botão "Abrir WhatsApp" resolve.
-      window.open(waLink, "_blank", "noopener");
-    };
-  }
-}
-
-document.addEventListener("DOMContentLoaded", initBidu);
+      refreshCount();
+    } catch { status.textContent = "Não foi possível confirmar o cadastro. Tente novamente."; }
+    finally { busy = false; submit.disabled = !configured; }
+  });
+  if (configured) refreshCount();
+})();

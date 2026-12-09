@@ -1,0 +1,9 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const js = fs.readFileSync("lista.js","utf8");
+const html = fs.readFileSync("lista.html","utf8");
+const sql = fs.readFileSync("supabase/waitlist-schema.sql","utf8");
+test("no local personal data writes or automatic WhatsApp",()=>{assert.doesNotMatch(js,/localStorage\.setItem|window\.open/);assert.match(js,/localStorage\.removeItem\("lastLead"\)/);});
+test("fail closed without endpoint",()=>{assert.match(js,/submit\.disabled = !configured/);assert.match(html,/id="submitWhatsapp" disabled/);assert.match(js,/result\.accepted !== true/);});
+test("private table and unique email",()=>{assert.match(sql,/enable row level security/);assert.match(sql,/revoke all.*anon, authenticated/);assert.match(sql,/email text not null unique/);});
