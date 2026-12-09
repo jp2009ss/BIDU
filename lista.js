@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const form = $("leadForm"), submit = $("submitWhatsapp"), status = $("formStatus");
   const endpoint = config.endpoint || "";
-  const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/waitlist$/.test(endpoint);
+  const configured = Boolean(config.turnstileSiteKey) && /^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/waitlist$/.test(endpoint);
   const params = new URLSearchParams(location.search);
   try { localStorage.removeItem("lastLead"); } catch {}
   async function request(method, data) {
@@ -39,13 +39,24 @@
     $("intro-view").style.display = "block";
     $("openFormBtn").focus();
   });
+  let widget;
+  if (configured) {
+    const script=document.createElement("script");
+    script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.onload=()=>{widget=window.turnstile.render("#captcha",{sitekey:config.turnstileSiteKey,action:"waitlist"});};
+    script.onerror=()=>{status.textContent="Verificação indisponível.";};
+    document.head.append(script);
+  }
   submit.disabled = !configured;
   let busy = false;
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (busy || !configured || !form.reportValidity()) return;
+    const token = widget === undefined ? "" : window.turnstile.getResponse(widget);
+    if (!token) { status.textContent="Conclua a verificação de segurança."; return; }
     const f = new FormData(form);
     const data = {
+      captcha: token,
       nome: String(f.get("nome")).trim(),
       whatsapp: String(f.get("whatsapp")).replace(/\D/g,""),
       email: String(f.get("email")).trim().toLowerCase(),
@@ -70,7 +81,7 @@
       }
       refreshCount();
     } catch { status.textContent = "Não foi possível confirmar o cadastro. Tente novamente."; }
-    finally { busy = false; submit.disabled = !configured; }
+    finally { if (widget !== undefined) window.turnstile.reset(widget); busy = false; submit.disabled = !configured; }
   });
   if (configured) refreshCount();
 })();

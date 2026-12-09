@@ -22,3 +22,6 @@ Plataforma de passeios para pets com acompanhamento ao vivo. O Bidu conecta tuto
 - Preencher waitlist-config.js com URL HTTPS da função e WhatsApp oficial opcional. Sem endpoint, formulário permanece indisponível.
 - Testar cadastro válido, consentimento ausente, telefone inválido, e-mail duplicado, falha de rede, contador, RLS e origem rejeitada. Duplicatas retornam resposta genérica idempotente e não sobrescrevem dados.
 - Não há Pixel de conversão nesta etapa; reintroduzir após decidir estratégia que não exponha duplicidade.
+
+## Proteção anti-bot
+Aplicar supabase/waitlist-rate-limit.sql após o schema inicial. Limite global atômico por minuto: 20 POST e 120 GET, sem guardar IP. Pode bloquear usuários legítimos sob abuso; não é proteção DDoS. Criar widget Cloudflare Turnstile gratuito, restringir hostname, adicionar chave pública em waitlist-config.js e segredo BIDU_TURNSTILE_SECRET exclusivamente nas Edge Function Secrets. Configurar BIDU_ALLOWED_ORIGINS com origens exatas. Sem segredo ou origem, a função falha fechada. Não habilitar frontend antes de testes HTTP e revisão jurídica.
