@@ -10,11 +10,12 @@
   async function request(method, data) {
     if (!configured) throw new Error("Lista temporariamente indisponível.");
     const response = await fetch(endpoint, {
-      method, headers: {"Content-Type":"application/json"}, cache:"no-store",
+      method, headers: data ? {"Content-Type":"application/json"} : {}, cache:"no-store",
       signal: AbortSignal.timeout(15000),
       ...(data ? {body:JSON.stringify(data)} : {})
     });
-    if (!response.ok) throw new Error("Não foi possível concluir. Tente novamente.");
+    if (response.status === 429) throw new Error("Muitas tentativas. Aguarde um minuto e tente novamente.");
+    if (!response.ok) throw new Error("Não foi possível confirmar o cadastro. Tente novamente.");
     return response.json();
   }
   async function refreshCount() {
@@ -40,18 +41,19 @@
     $("openFormBtn").focus();
   });
   let widget;
+  let ready = false;
   if (configured) {
     const script=document.createElement("script");
     script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.onload=()=>{widget=window.turnstile.render("#captcha",{sitekey:config.turnstileSiteKey,action:"waitlist"});};
+    script.onload=()=>{widget=window.turnstile.render("#captcha",{sitekey:config.turnstileSiteKey,action:"waitlist",callback:()=>{ready=true;submit.disabled=busy;},"expired-callback":()=>{ready=false;submit.disabled=true;},"error-callback":()=>{ready=false;submit.disabled=true;status.textContent="Verificação indisponível. Recarregue a página.";}});};
     script.onerror=()=>{status.textContent="Verificação indisponível.";};
     document.head.append(script);
   }
-  submit.disabled = !configured;
+  submit.disabled = true;
   let busy = false;
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (busy || !configured || !form.reportValidity()) return;
+    if (busy || !configured || !ready || !form.reportValidity()) return;
     const token = widget === undefined ? "" : window.turnstile.getResponse(widget);
     if (!token) { status.textContent="Conclua a verificação de segurança."; return; }
     const f = new FormData(form);
@@ -80,8 +82,8 @@
         $("waLink").hidden = false;
       }
       refreshCount();
-    } catch { status.textContent = "Não foi possível confirmar o cadastro. Tente novamente."; }
-    finally { if (widget !== undefined) window.turnstile.reset(widget); busy = false; submit.disabled = !configured; }
+    } catch (error) { status.textContent = error instanceof Error ? error.message : "Não foi possível confirmar o cadastro. Tente novamente."; }
+    finally { ready = false; busy = false; submit.disabled = true; if (widget !== undefined) window.turnstile.reset(widget); }
   });
   if (configured) refreshCount();
 })();

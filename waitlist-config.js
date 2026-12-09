@@ -1,3 +1,2 @@
-// Preencher apenas após provisionar um projeto BIDU independente.
-// Nenhuma chave secreta pode ser adicionada aqui.
-window.BIDU_WAITLIST = Object.freeze({ endpoint: "", whatsapp: "", turnstileSiteKey: "" });
+// Configuração pública do BIDU. Nunca incluir secrets neste arquivo.
+window.BIDU_WAITLIST = Object.freeze({ endpoint: "https://osukasuaygeqkxehmcux.supabase.co/functions/v1/waitlist", whatsapp: "", turnstileSiteKey: "0x4AAAAAAGoUlXphJA-orNLY" });
