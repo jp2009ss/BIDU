@@ -1,0 +1,14 @@
+# BIDU — preparação M2.4
+Protótipo local independente, baseado na arquitetura M2.1. A PR #5 de banco permanece isolada. Não publicar, não conectar Supabase remoto, não alterar Render nem lista de espera.
+## Rodar localmente
+Node >=22.12.0. Em app/: npm install (somente para gerar lockfile inicial; revisar e versionar), npm run test, npm run build, npm run dev. Com lockfile aprovado usar npm ci. Dependências diretas fixadas; resolução transitiva e disponibilidade ainda serão verificadas pelo CI. Sem .env, SDK remoto, fetch, analytics ou storage de sessão. Login fictício aceita apenas tutor@example.invalid / bidu-demo; sessão em memória desaparece ao recarregar ou sair. Cadastro simula apenas tutor/cuidador e não cria conta nem consentimento. Rotas HashRouter para protótipo estático; proteção de rota é UX, não autorização.
+## Design System
+60% fundo creme, 30% superfícies e marrom, 10% laranja de ação; tema escuro equivalente. Tokens baseados em style.css existente; fonte de sistema sem dependência de fontes externas, foco visível, labels, áreas de toque, layout mobile-first, reduced motion. Novo símbolo provisório de pata em SVG inline, não substitui logo oficial; decidir antes de publicar. Contraste e navegação por teclado serão verificados em navegador.
+## Validação
+Vitest para validação de fixtures, TypeScript strict e build Vite; workflow somente PR interna, paths app/**, runner Ubuntu, timeout 5min, cancelamento de execuções antigas. Não realiza deploy. Sem contratação paga; saldo de franquia não verificado. Testes DOM/Playwright, acessibilidade e autenticação Supabase local real ficam para próxima entrega. Lockfile ainda não gerado nesta sessão de autoria; CI resolve versões e informa resultado, fixar lockfile antes de aprovação. Não confundir protótipo com autenticação real.
+
+## Revisão da PR #6
+Run 48449397907: 6/6 Vitest e build aprovados em 16s; aviso de script esbuild. Novo CI: Playwright Chromium (uma worker, sem retry, sem screenshots/traces, sem deploy), 17 cenários cobrindo login, cadastro, logout, refresh, rota protegida, teclado, temas, 320/375/768/1280 px, axe WCAG 2.1 A/AA e ausência de tráfego remoto. Ajustes preventivos de overflow, campo de senha, título por rota e checkbox. Auditoria automatizada não certifica conformidade WCAG integral; testes manuais e outros navegadores pendentes. Lockfile recuperado dos logs do run 48449859536 e versionado; CI exige npm ci. Não há acesso DNS ao registry no ambiente de autoria, portanto não inventar lockfile. Nenhum serviço pago novo.
+
+## Correção do runner
+Run 48449859536: 6/6 testes Vitest, npm ci e build aprovados; 17 cenários Playwright não executados porque ubuntu-latest resolveu para Ubuntu 26.04 incompatível com Chromium do Playwright 1.56.1. Fixado ubuntu-24.04, instalação Chromium com dependências do sistema. Lockfile original extraído dos logs, conferido contra package.json. Nova execução pendente de resultado.
