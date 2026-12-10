@@ -26,7 +26,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.39.2
-      - name: Check CLI and prepare local migration
+      - name: Check CLI and verify versioned migration
         run: |
           supabase --version
           supabase migration new --help
@@ -35,13 +35,15 @@ jobs:
           supabase test db --help
           test ! -e supabase/.temp/project-ref
           bash prepare-migrations.sh
-      - name: Start isolated Supabase and apply generated migration and seed
+      - name: Start isolated Supabase and apply versioned migration and seed
         run: |
           test ! -e supabase/.temp/project-ref
           supabase start
           supabase migration list --local
       - name: Validate seed and database contract (pgTAP)
         run: supabase test db
+      - name: Test concurrent database transactions
+        run: python3 test-concurrency.py
       - name: Stop disposable stack
         if: always()
         timeout-minutes: 1
