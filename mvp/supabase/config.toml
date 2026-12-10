@@ -1,0 +1,24 @@
+project_id = "bidu-mvp-local"
+[api]
+enabled = true
+port = 55321
+schemas = ["bidu_mvp"]
+extra_search_path = ["extensions"]
+[db]
+port = 55322
+shadow_port = 55320
+major_version = 15
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+[studio]
+enabled = false
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+enable_signup = false
+enable_anonymous_sign_ins = false
+[storage]
+enabled = false
+[realtime]
+enabled = false
