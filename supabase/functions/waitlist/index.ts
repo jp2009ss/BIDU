@@ -18,7 +18,7 @@ export function createWaitlistHandler() {
   const url = env("SUPABASE_URL");
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return reply(503,{error:"unavailable"});
-  const api = url + "/rest/v1/waitlist";
+  const api = url + "/rest/v1/rpc/waitlist_register";
   const auth = {apikey:key,Authorization:"Bearer "+key};
   try {
     if (!["GET","POST"].includes(req.method)) return reply(405,{error:"method"});
@@ -97,7 +97,7 @@ export function createWaitlistHandler() {
     if (writeBlocked) return writeBlocked;
     // Last local check before dispatch; a dispatched insert cannot be recalled.
     if (closed()) return closedReply();
-    const r = await call(api+"?on_conflict=email",{method:"POST",headers:{...auth,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify({nome,email,whatsapp:phone,perfil:d.perfil,source:"",campaign:"",consent_version:"waitlist-v4"}),signal:AbortSignal.timeout(5000)});
+    const r = await call(api,{method:"POST",headers:{...auth,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({nome,email,whatsapp:phone,perfil:d.perfil,source:"",campaign:"",consent_version:"waitlist-v4"}),signal:AbortSignal.timeout(5000)});
     if (!r.ok) return reply(503,{error:"unavailable"});
     generation++; cached=undefined; pending=undefined;
     return reply(200,{accepted:true});

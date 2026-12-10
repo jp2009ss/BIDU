@@ -65,3 +65,4 @@ END $test$;
 SELECT cron.unschedule('bidu-ci-retention');
 SQL
 echo 'PRIVACY_V4_SQL_PASS: 15/15'
+bash tests/waitlist-lifecycle.sh "$name"
