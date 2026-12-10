@@ -1,6 +1,8 @@
 // Local-only transport. No remote URL, service key, persistence or refresh token.
 export const LOCAL_API='http://127.0.0.1:55321';
 export type Role='tutor'|'caregiver'|'admin';
+export type PetInput={name:string;species:'dog'|'cat'|'other';size:'small'|'medium'|'large';notes:string|null};
+export type LocalPet=PetInput&{id:string;tutor_id:string};
 export type Identity={id:string;name:string;roles:Role[]};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function localOrigin(origin:string){return origin==='http://127.0.0.1:4173'||origin==='http://127.0.0.1:5173'}
@@ -27,7 +29,8 @@ export class LocalClient {
   let res:Response;
   try{res=await transport(LOCAL_API+path,{method,redirect:'error',cache:'no-store',credentials:'omit',headers:{apikey:this.key,Authorization:'Bearer '+(token??this.key),'Content-Type':'application/json',...(path.startsWith('/rest/')?{'Accept-Profile':'bidu_mvp','Content-Profile':'bidu_mvp'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(10000)});}catch{throw Error('Transporte local indisponível ('+stage+').')}
   if(!res.ok)throw Error('Operação recusada pelo servidor ('+stage+', HTTP '+res.status+').');
-  return res.status===204?null:await res.json();
+  if(res.status===204)return null;
+  const content=await res.text();return content?JSON.parse(content):null;
  }
  private bearer(){if(!this.token||Date.now()>=this.expires){this.clear();throw Error('Sessão encerrada. Entre novamente.')}return this.token}
  async login(email:string,password:string):Promise<Identity>{
@@ -48,5 +51,10 @@ export class LocalClient {
  async caregiver(){const t=this.bearer();return this.request('/rest/v1/caregiver_profiles?select=user_id,bio,review_status','GET',undefined,t)}
  async privacy(){return this.request('/rest/v1/rpc/my_privacy_events','POST',{},this.bearer())}
  async savePet(name:string){return this.request('/rest/v1/rpc/save_pet','POST',{p_id:null,p_name:name,p_species:'dog',p_size:'small',p_notes:null},this.bearer())}
+ async tutorIdentity(){const u=await this.current();if(!u.roles.includes('tutor'))throw Error('Papel incompatível.');return u}
+ async tutorPets():Promise<LocalPet[]>{const u=await this.tutorIdentity();const rows=await this.request('/rest/v1/pets?select=id,tutor_id,name,species,size,notes&order=name.asc,id.asc','GET',undefined,this.bearer());if(!Array.isArray(rows)||rows.some(p=>!p||p.tutor_id!==u.id||!uuid.test(p.id)))throw Error('Resposta incompatível.');return rows as LocalPet[]}
+ async updateTutorName(name:string){const u=await this.tutorIdentity();const n=name.trim();if(n.length<2||n.length>120)throw Error('Nome inválido.');await this.request('/rest/v1/profiles?user_id=eq.'+u.id,'PATCH',{display_name:n},this.bearer());const confirmed=await this.tutorIdentity();if(confirmed.name!==n)throw Error('Alteração não confirmada.');return confirmed}
+ async writeTutorPet(id:string|null,p:PetInput){await this.tutorIdentity();const name=p.name.trim();if((id!==null&&!uuid.test(id))||name.length<2||name.length>80||!['dog','cat','other'].includes(p.species)||!['small','medium','large'].includes(p.size)||(p.notes!==null&&p.notes.length>500))throw Error('Pet inválido.');return this.request('/rest/v1/rpc/save_pet','POST',{p_id:id,p_name:name,p_species:p.species,p_size:p.size,p_notes:p.notes},this.bearer())}
+ async removeTutorPet(id:string){await this.tutorIdentity();if(!uuid.test(id))throw Error('Pet inválido.');await this.request('/rest/v1/rpc/delete_pet','POST',{p_id:id},this.bearer())}
  async logout(){const t=this.token;this.clear();if(t)await this.request('/auth/v1/logout?scope=local','POST',{},t)}
 }
