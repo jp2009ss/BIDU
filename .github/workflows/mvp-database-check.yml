@@ -12,7 +12,7 @@ concurrency:
 jobs:
   local-db:
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
       CI: "true"
@@ -29,7 +29,8 @@ jobs:
       - name: Check CLI and verify versioned migration
         run: |
           supabase --version
-          supabase migration new --help
+          supabase status --help
+          supabase migration list --help
           supabase start --help
           supabase db reset --help
           supabase test db --help
@@ -41,9 +42,11 @@ jobs:
           supabase start
           supabase migration list --local
       - name: Validate seed and database contract (pgTAP)
-        run: supabase test db
+        run: supabase test db --local
       - name: Test concurrent database transactions
         run: python3 test-concurrency.py
+      - name: Verify HTTP authentication and RLS on disposable stack
+        run: python3 test-auth-http.py
       - name: Stop disposable stack
         if: always()
         timeout-minutes: 1
