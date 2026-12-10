@@ -134,3 +134,36 @@ Deno.test("incident: repaired provider does not reopen collection without explic
   const response=await handler(req(valid),config,fn);
   check(response.status,200);check((await response.json()).accepted,true);check(m.calls.length,4);
 });
+
+for(const stage of ["verify","captcha","write"]){
+ Deno.test("incident: closure during "+stage+" prevents insert",async()=>{
+  let mode="production";
+  const calls:string[]=[];
+  const config=(k:string)=>k==="BIDU_WAITLIST_MODE"?mode:env(k);
+  const fn:typeof fetch=async(input,init)=>{
+   const u=String(input);
+   const step=u.includes("siteverify")?"captcha":u.includes("/rpc/")?JSON.parse(String(init?.body)).p_bucket:"insert";
+   calls.push(step);
+   if(step===stage)mode="pilot";
+   if(step==="captcha")return Response.json({success:true,action:"waitlist",hostname:"bidu.onrender.com"});
+   if(step==="insert")return new Response(null,{status:201});
+   return Response.json(true);
+  };
+  const response=await createWaitlistHandler()(req(valid),config,fn);
+  check(response.status,403);check((await response.json()).error,"pilot_closed");
+  check(calls.includes("insert"),false);check(calls.at(-1),stage);
+ });
+}
+Deno.test("incident: closure while reading request body prevents all provider calls",async()=>{
+ let mode="production";
+ const m=mock();
+ const config=(k:string)=>k==="BIDU_WAITLIST_MODE"?mode:env(k);
+ const stream=new ReadableStream<Uint8Array>({pull(controller){
+  mode="pilot";
+  controller.enqueue(new TextEncoder().encode(JSON.stringify(valid)));
+  controller.close();
+ }},{highWaterMark:0});
+ const request=new Request("https://example.invalid/waitlist",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:stream});
+ const response=await createWaitlistHandler()(request,config,m.fn);
+ check(response.status,403);check((await response.json()).error,"pilot_closed");check(m.calls.length,0);
+});
