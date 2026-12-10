@@ -2,12 +2,12 @@ const {test,expect}=require('../../app/node_modules/@playwright/test');
 const origin='http://127.0.0.1:4174',endpoint='https://osukasuaygeqkxehmcux.supabase.co/functions/v1/waitlist';
 const captcha='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const stub=`window.turnstile={render(el,options){window.testCaptcha=options;setTimeout(()=>options.callback('synthetic-token'),0);return 'mock-widget'},getResponse(){return 'synthetic-token'},reset(){setTimeout(()=>window.testCaptcha.callback('synthetic-token'),0)}};`;
-async function setup(context,{open=false,count=0,failCount=false,failCaptcha=false,status=200,delay=false}={}){
+async function setup(context,{open=false,count=0,failCount=false,failCaptcha=false,status=200,delay=false,realApi=false}={}){
  const state={posts:[],gets:0,captchaLoads:0,rows:new Map(),status,release:null};
  await context.route('**/*',async route=>{const url=route.request().url(),method=route.request().method();
   if(url===origin+'/waitlist-config.js'&&open)return route.fulfill({contentType:'application/javascript',body:'window.BIDU_WAITLIST={registrationEnabled:true,endpoint:'+JSON.stringify(endpoint)+',turnstileSiteKey:"synthetic",whatsapp:""}'});
   if(url===captcha){state.captchaLoads++;if(failCaptcha&&state.captchaLoads===1)return route.abort();return route.fulfill({contentType:'application/javascript',body:stub})}
-  if(url===endpoint){const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'content-type'};if(method==='OPTIONS')return route.fulfill({status:204,headers});if(method==='GET'){state.gets++;return route.fulfill({status:failCount&&state.gets===1?503:200,headers,json:{count:count+state.rows.size}})}if(method==='POST'){const d=route.request().postDataJSON();state.posts.push(d);if(delay)await new Promise(resolve=>{state.release=resolve});if(state.status===200&&!state.rows.has(d.email))state.rows.set(d.email,d);return route.fulfill({status:state.status,headers,json:state.status===200?{accepted:true}:{error:'unavailable'}})}return route.abort()}
+  if(url===endpoint){const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'content-type'};if(method==='OPTIONS')return route.fulfill({status:204,headers});if(method==='GET'){state.gets++;return route.fulfill({status:failCount&&state.gets===1?503:200,headers,json:{count:count+state.rows.size}})}if(realApi){const response=await fetch('http://127.0.0.1:4175/waitlist',{method,headers:{Origin:origin,'Content-Type':'application/json'},...(method==='POST'?{body:route.request().postData()}: {})});return route.fulfill({status:response.status,headers,body:await response.text()})}if(method==='POST'){const d=route.request().postDataJSON();state.posts.push(d);if(delay)await new Promise(resolve=>{state.release=resolve});if(state.status===200&&!state.rows.has(d.email))state.rows.set(d.email,d);return route.fulfill({status:state.status,headers,json:state.status===200?{accepted:true}:{error:'unavailable'}})}return route.abort()}
   if(url.startsWith(origin+'/'))return route.continue();
   return route.abort(); // Never contact external services, even if a fixture is misconfigured.
  });return state;
@@ -28,3 +28,15 @@ test('10 concurrent submit blocked while request pending',async({page,context})=
 for(const width of [320,390,768,1280])test('responsive home and form at '+width+' px',async({page,context})=>{await setup(context,{open:true});await page.setViewportSize({width,height:850});await page.goto('/index.html');await noOverflow(page);await page.locator('[data-waitlist]').first().click();await noOverflow(page);await page.locator('#openFormBtn').click();await expect(page.locator('#submitWhatsapp')).toBeEnabled();await noOverflow(page);for(const id of ['nome','whatsapp','email','consent','submitWhatsapp']){const box=await page.locator('#'+id).boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width+1)}});
 
 test('15 optional WhatsApp and no attribution sent',async({page,context})=>{const s=await setup(context,{open:true});await page.goto('/lista.html?utm_source=private&utm_campaign=private');await page.locator('#openFormBtn').click();await expect(page.locator('#submitWhatsapp')).toBeEnabled();await fill(page);await page.locator('#whatsapp').fill('');await page.locator('#submitWhatsapp').click();await expect(page.locator('#successMessage')).toBeVisible();expect(s.posts).toHaveLength(1);expect(s.posts[0].whatsapp).toBeNull();expect(s.posts[0].consent_version).toBe('waitlist-v4');expect(s.posts[0]).not.toHaveProperty('source');expect(s.posts[0]).not.toHaveProperty('campaign')});
+
+test('16 full registration through real handler and disposable PostgreSQL',async({page,context})=>{
+ test.skip(process.env.BIDU_SITE4_E2E!=='1','requires disposable PostgreSQL harness');
+ await setup(context,{open:true,realApi:true});
+ await page.goto('/lista.html?utm_source=ignored&utm_campaign=ignored');
+ await page.locator('#openFormBtn').click();await expect(page.locator('#submitWhatsapp')).toBeEnabled();
+ await fill(page);await page.locator('#email').fill('site4-care@example.invalid');
+ await page.locator('#submitWhatsapp').click();await expect(page.locator('#successMessage')).toBeVisible();
+ await page.reload();await page.locator('#openFormBtn').click();await expect(page.locator('#submitWhatsapp')).toBeEnabled();
+ await fill(page);await page.locator('#email').fill('site4-tutor@example.invalid');await page.locator('#perfil').selectOption('Tutor');await page.locator('#whatsapp').fill('');
+ await page.locator('#submitWhatsapp').click();await expect(page.locator('#successMessage')).toBeVisible();
+});
