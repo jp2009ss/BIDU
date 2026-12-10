@@ -136,3 +136,19 @@ test('theme toggle and system reduced motion',async ({page})=>{
   await page.getByRole('button',{name:'Tema claro'}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
 });
+
+for (const theme of ['light','dark'] as const) {
+  test('text link affordance and keyboard navigation in '+theme, async ({page}) => {
+    await page.emulateMedia({colorScheme:theme});
+    await page.goto('/#/entrar');
+    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+    const link=page.getByRole('link',{name:'Simular cadastro',exact:true});
+    await expect(link).toHaveCSS('text-decoration-line','underline');
+    await link.focus();
+    await expect(link).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#\/cadastro$/);
+    await page.goto('/');
+    await expect(page.getByRole('link',{name:'Experimentar acesso'})).toHaveCSS('text-decoration-line','none');
+  });
+}
