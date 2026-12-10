@@ -12,7 +12,7 @@ concurrency:
 jobs:
   verify:
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     defaults:
       run:
@@ -23,19 +23,13 @@ jobs:
           persist-credentials: false
       - name: Verify Node runtime
         run: node --version && npm --version
-      - name: Resolve dependencies and capture lockfile
-        run: |
-          if ! test -f package-lock.json; then npm install --package-lock-only --ignore-scripts --no-audit --no-fund; fi
-          # Temporary bootstrap: emit exact lockfile between markers for commit by reviewer.
-          echo 'BIDU_LOCKFILE_BEGIN'
-          cat package-lock.json
-          echo 'BIDU_LOCKFILE_END'
-          npm ci --no-audit --no-fund
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
       - name: Test synthetic validation
         run: npm test
       - name: Typecheck and build
         run: npm run build
       - name: Install Chromium only
-        run: npx --no-install playwright install chromium
+        run: npx --no-install playwright install --with-deps chromium
       - name: Browser regression and accessibility
         run: npm run test:e2e
