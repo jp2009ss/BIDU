@@ -53,7 +53,12 @@ insert into public.waitlist(nome,email,whatsapp,perfil,source,campaign,consent_v
  ('Current','current@example.invalid',null,'Tutor','','','waitlist-v4',now()-interval '179 days',now()-interval '179 days');
 do $test$
 begin
- if bidu_private.purge_waitlist()<>2 or exists(select 1 from public.waitlist where email in ('expired@example.invalid','boundary@example.invalid')) or not exists(select 1 from public.waitlist where email='current@example.invalid') or (select count(*) from public.waitlist)<>5 then raise exception 'retention failed'; end if;
+ -- Execute the mutating function separately from the reads: SQL expression evaluation order is not guaranteed.
+ if bidu_private.purge_waitlist()<>2 then raise exception 'retention: expected exactly two deleted rows'; end if;
+ if exists(select 1 from public.waitlist where email in ('expired@example.invalid','boundary@example.invalid')) then raise exception 'retention: expired or boundary row survived'; end if;
+ if not exists(select 1 from public.waitlist where email='current@example.invalid') then raise exception 'retention: 179-day row deleted'; end if;
+ if (select count(*) from public.waitlist)<>5 then raise exception 'retention: expected five surviving rows'; end if;
+ if exists(select * from public.test_legacy_snapshot except select * from public.waitlist) then raise exception 'retention: recent legacy evidence changed'; end if;
  raise notice 'PASS 11 180-day inclusive cutoff; current and legacy preserved';
  if bidu_private.purge_waitlist()<>0 then raise exception 'purge not idempotent'; end if;
  raise notice 'PASS 12 purge idempotent';
