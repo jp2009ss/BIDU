@@ -1,0 +1,26 @@
+import {describe,it,expect} from 'vitest';
+import {apply,initialState,visibleWalks} from './model';
+import type {Status,State} from './model';
+const now=Date.UTC(2026,11,9,12),H=3600000;
+const seed=()=>initialState(now);
+const step=(s:State,id:string,to:Status,version:number,at=now)=>apply(s,{type:'transition',id,to,version,now:at});
+describe('caregiver demo rules',()=>{
+ it('projects assigned walks only and hides requested/terminal pets and identities',()=>{const v=visibleWalks(seed());expect(v).toHaveLength(4);expect(v.find(w=>w.id==='walk-a')?.pets).toEqual([]);expect(v.find(w=>w.id==='walk-old')?.pets).toEqual([]);expect(v.find(w=>w.id==='walk-now')?.pets).toHaveLength(1);expect(v.every(w=>!('tutor' in w))).toBe(true)});
+ it('rejects foreign assignment',()=>expect(step(seed(),'other','accepted',1).error).toBeTruthy());
+ it('accepts with version and event',()=>{const s=seed();const r=step(s,'walk-a','accepted',1);expect(r.error).toBeUndefined();expect(r.state.walks[0]).toMatchObject({status:'accepted',version:2});expect(r.state.walks[0]?.events).toHaveLength(2);expect(s.walks[0]?.status).toBe('requested')});
+ it('rejects conflicting acceptance',()=>expect(step(step(seed(),'walk-a','accepted',1).state,'walk-b','accepted',1).error).toContain('Conflito'));
+ it('requires full slot coverage',()=>expect(step({...seed(),slots:[]},'walk-a','accepted',1).error).toBeTruthy());
+ it('rejects acceptance when approval absent or tutor inactive',()=>{expect(step({...seed(),review:'pending'},'walk-a','accepted',1).error).toBeTruthy();const s=seed();s.walks[0]!.tutorActive=false;expect(step(s,'walk-a','accepted',1).error).toBeTruthy()});
+ it('rejects revoked or suspended identity',()=>{for(const s of [{...seed(),active:false},{...seed(),role:false}]){expect(step(s,'walk-a','accepted',1).error).toBeTruthy();expect(visibleWalks(s)).toEqual([])}});
+ it('allows refusal only before start',()=>{expect(step(seed(),'walk-a','rejected',1).state.walks[0]?.status).toBe('rejected');expect(step(seed(),'walk-a','rejected',1,now+2*H).error).toBeTruthy()});
+ it('rejects stale version',()=>expect(step(seed(),'walk-a','accepted',2).error).toContain('Versão'));
+ it('starts only within interval',()=>{expect(step(seed(),'walk-now','in_progress',2,now-H).error).toBeTruthy();expect(step(seed(),'walk-now','in_progress',2,now+H).error).toBeTruthy();expect(step(seed(),'walk-now','in_progress',2).state.walks[2]?.started).toBe(now)});
+ it('blocks simultaneous ongoing walk even past planned end',()=>{const s=step(seed(),'walk-now','in_progress',2).state;const r=step(s,'walk-a','accepted',1);expect(r.error).toBeUndefined();expect(step(r.state,'walk-a','in_progress',2,now+2*H).error).toContain('andamento')});
+ it('completes only after actual start and hides details',()=>{const s=step(seed(),'walk-now','in_progress',2).state;expect(step(s,'walk-now','completed',3,now-1).error).toBeTruthy();const r=step(s,'walk-now','completed',3,now+1);expect(r.state.walks[2]?.status).toBe('completed');expect(visibleWalks(r.state).find(w=>w.id==='walk-now')?.pets).toEqual([]);expect(step(r.state,'walk-now','accepted',4).error).toBeTruthy()});
+ it('allows pre-start cancellation only',()=>{const s=step(seed(),'walk-a','accepted',1).state;expect(step(s,'walk-a','cancelled',2).state.walks[0]?.status).toBe('cancelled');expect(step(s,'walk-a','cancelled',2,now+2*H).error).toBeTruthy()});
+ it('rejects overlapping slots and invalid intervals',()=>{expect(apply(seed(),{type:'slot',slot:{id:'new',start:now+3*H,end:now+4*H},now}).error).toBeTruthy();expect(apply(seed(),{type:'slot',slot:{id:'new',start:now+7*H,end:now+6*H},now}).error).toBeTruthy()});
+ it('creates nonoverlapping future slot',()=>expect(apply(seed(),{type:'slot',slot:{id:'new',start:now+6*H,end:now+7*H},now}).state.slots).toHaveLength(3));
+ it('protects reserved slot from removal and shortening',()=>{expect(apply(seed(),{type:'remove',id:'slot-current',now}).error).toBeTruthy();const s=step(seed(),'walk-a','accepted',1).state;expect(apply(s,{type:'slot',slot:{id:'slot-next',start:now+2*H,end:now+2.5*H},now}).error).toBeTruthy()});
+ it('updates biography without changing review and limits length',()=>{expect(apply(seed(),{type:'bio',bio:'a'.repeat(501)}).error).toBeTruthy();expect(apply(seed(),{type:'bio',bio:' Novo exemplo '}).state).toMatchObject({bio:'Novo exemplo',review:'approved'})});
+ it('marks notices read',()=>expect(apply(seed(),{type:'read',id:'welcome'}).state.notices[0]?.read).toBe(true));
+});
