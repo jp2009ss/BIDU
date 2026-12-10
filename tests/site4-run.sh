@@ -208,3 +208,85 @@ try{
 }
 console.log('SITE51_BACKUP_PASS: 6/6');
 JS
+
+# SITE.5.6: prototype gate, disposable database only. Never deploy this test SQL.
+db <<'SQL'
+CREATE SCHEMA site56_private;
+REVOKE ALL ON SCHEMA site56_private FROM PUBLIC,anon,authenticated,service_role;
+CREATE TABLE site56_private.gate(id boolean PRIMARY KEY CHECK(id), opened boolean NOT NULL DEFAULT false);
+INSERT INTO site56_private.gate(id) VALUES(true);
+REVOKE ALL ON site56_private.gate FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION site56_private.guard_insert() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $guard$
+DECLARE allowed boolean;
+BEGIN
+ SELECT opened INTO allowed FROM site56_private.gate WHERE id=true FOR SHARE;
+ IF allowed IS DISTINCT FROM true THEN RAISE EXCEPTION 'collection closed' USING ERRCODE='55000'; END IF;
+ RETURN NEW;
+END $guard$;
+REVOKE ALL ON FUNCTION site56_private.guard_insert() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER site56_gate BEFORE INSERT ON public.waitlist FOR EACH ROW EXECUTE FUNCTION site56_private.guard_insert();
+SQL
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import {spawn,spawnSync} from 'node:child_process';
+const c=process.env.BIDU_SITE4_CONTAINER;
+assert.match(c,/^bidu-site4-[0-9]+$/);
+const args=['exec','-i',c,'psql','-X','-At','-v','ON_ERROR_STOP=1','-U','postgres','-d','site4'];
+function sql(query,ok=true){
+ const r=spawnSync('docker',[...args,'-c',query],{encoding:'utf8',timeout:15000});
+ assert.ifError(r.error);
+ if(ok)assert.equal(r.status,0,r.stderr);else assert.notEqual(r.status,0);
+ return r;
+}
+const insert=(email)=>"SET ROLE service_role; INSERT INTO public.waitlist(nome,email,whatsapp,perfil,source,campaign,consent_version) VALUES ('Synthetic gate','"+email+"',null,'Tutor','','','waitlist-v4')";
+function count(email){return sql("select count(*) from public.waitlist where email='"+email+"'").stdout.trim();}
+const rejected=sql(insert('site56-closed@example.invalid'),false);
+assert.match(rejected.stderr,/collection closed/);
+assert.equal(count('site56-closed@example.invalid'),'0');
+console.log('SITE56 PASS 01 default closed gate rejects direct server insert');
+for(const role of ['anon','authenticated','service_role']){
+ const r=sql('SET ROLE '+role+'; UPDATE site56_private.gate SET opened=true;',false);
+ assert.match(r.stderr,/permission denied/);
+}
+console.log('SITE56 PASS 02 unprivileged roles cannot reopen gate');
+sql('UPDATE site56_private.gate SET opened=true');
+sql(insert('site56-open@example.invalid'));
+assert.equal(count('site56-open@example.invalid'),'1');
+console.log('SITE56 PASS 03 authorized reopening permits insert');
+// Coordinate real sessions: close holds row lock, writer waits, then sees committed closed state.
+const closer=spawn('docker',args,{stdio:['pipe','pipe','pipe']});
+let closeOutput='',closeErr='';
+closer.stdout.on('data',b=>closeOutput+=b);closer.stderr.on('data',b=>closeErr+=b);
+const closeDone=new Promise((resolve,reject)=>{closer.once('error',reject);closer.once('close',resolve);});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let writer;
+try{
+ closer.stdin.write("BEGIN; UPDATE site56_private.gate SET opened=false; SELECT 'LOCK_HELD';\n");
+ for(let i=0;i<100&&!closeOutput.includes('LOCK_HELD');i++)await sleep(50);
+ assert(closeOutput.includes('LOCK_HELD'),closeErr);
+ writer=spawn('docker',[...args,'-c',"SET lock_timeout='8s'; "+insert('site56-race@example.invalid')],{stdio:['ignore','pipe','pipe']});
+ let writerErr='';writer.stderr.on('data',b=>writerErr+=b);
+ const writerDone=new Promise((resolve,reject)=>{writer.once('error',reject);writer.once('close',resolve);});
+ let waiting=false;
+ for(let i=0;i<60;i++){
+  const r=sql("SELECT count(*) FROM pg_stat_activity WHERE datname='site4' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%site56-race@example.invalid%'");
+  if(Number(r.stdout.trim())>0){waiting=true;break;}
+  await sleep(50);
+ }
+ assert(waiting,'writer did not wait on closure lock');
+ closer.stdin.end('COMMIT;\n');
+ assert.equal(await closeDone,0,closeErr);
+ assert.notEqual(await writerDone,0);
+ assert.match(writerErr,/collection closed/);
+ assert.equal(count('site56-race@example.invalid'),'0');
+ console.log('SITE56 PASS 04 concurrent writer waits for close and is rejected');
+}finally{
+ closer.stdin.destroy();closer.kill();if(writer)writer.kill();
+}
+sql('DELETE FROM site56_private.gate');
+assert.match(sql(insert('site56-missing@example.invalid'),false).stderr,/collection closed/);
+assert.equal(count('site56-missing@example.invalid'),'0');
+console.log('SITE56 PASS 05 missing gate row fails closed');
+console.log('SITE56_GATE_PASS: 5/5');
+JS
