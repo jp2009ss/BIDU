@@ -209,24 +209,8 @@ try{
 console.log('SITE51_BACKUP_PASS: 6/6');
 JS
 
-# SITE.5.6: prototype gate, disposable database only. Never deploy this test SQL.
-db <<'SQL'
-CREATE SCHEMA site56_private;
-REVOKE ALL ON SCHEMA site56_private FROM PUBLIC,anon,authenticated,service_role;
-CREATE TABLE site56_private.gate(id boolean PRIMARY KEY CHECK(id), opened boolean NOT NULL DEFAULT false);
-INSERT INTO site56_private.gate(id) VALUES(true);
-REVOKE ALL ON site56_private.gate FROM PUBLIC,anon,authenticated,service_role;
-CREATE FUNCTION site56_private.guard_insert() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $guard$
-DECLARE allowed boolean;
-BEGIN
- SELECT opened INTO allowed FROM site56_private.gate WHERE id=true FOR SHARE;
- IF allowed IS DISTINCT FROM true THEN RAISE EXCEPTION 'collection closed' USING ERRCODE='55000'; END IF;
- RETURN NEW;
-END $guard$;
-REVOKE ALL ON FUNCTION site56_private.guard_insert() FROM PUBLIC,anon,authenticated,service_role;
-CREATE TRIGGER site56_gate BEFORE INSERT ON public.waitlist FOR EACH ROW EXECUTE FUNCTION site56_private.guard_insert();
-SQL
+# SITE.5.8: execute the proposed SQL itself, exclusively in disposable CI.
+db < supabase/waitlist-collection-gate.sql
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
@@ -246,11 +230,11 @@ assert.match(rejected.stderr,/collection closed/);
 assert.equal(count('site56-closed@example.invalid'),'0');
 console.log('SITE56 PASS 01 default closed gate rejects direct server insert');
 for(const role of ['anon','authenticated','service_role']){
- const r=sql('SET ROLE '+role+'; UPDATE site56_private.gate SET opened=true;',false);
+ const r=sql('SET ROLE '+role+'; UPDATE bidu_collection_private.gate SET opened=true;',false);
  assert.match(r.stderr,/permission denied/);
 }
 console.log('SITE56 PASS 02 unprivileged roles cannot reopen gate');
-sql('UPDATE site56_private.gate SET opened=true');
+sql('UPDATE bidu_collection_private.gate SET opened=true');
 sql(insert('site56-open@example.invalid'));
 assert.equal(count('site56-open@example.invalid'),'1');
 console.log('SITE56 PASS 03 authorized reopening permits insert');
@@ -262,7 +246,7 @@ const closeDone=new Promise((resolve,reject)=>{closer.once('error',reject);close
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let writer;
 try{
- closer.stdin.write("BEGIN; UPDATE site56_private.gate SET opened=false; SELECT 'LOCK_HELD';\n");
+ closer.stdin.write("BEGIN; UPDATE bidu_collection_private.gate SET opened=false; SELECT 'LOCK_HELD';\n");
  for(let i=0;i<100&&!closeOutput.includes('LOCK_HELD');i++)await sleep(50);
  assert(closeOutput.includes('LOCK_HELD'),closeErr);
  writer=spawn('docker',[...args,'-c',"SET lock_timeout='8s'; "+insert('site56-race@example.invalid')],{stdio:['ignore','pipe','pipe']});
@@ -284,7 +268,7 @@ try{
 }finally{
  closer.stdin.destroy();closer.kill();if(writer)writer.kill();
 }
-sql('DELETE FROM site56_private.gate');
+sql('DELETE FROM bidu_collection_private.gate');
 assert.match(sql(insert('site56-missing@example.invalid'),false).stderr,/collection closed/);
 assert.equal(count('site56-missing@example.invalid'),'0');
 console.log('SITE56 PASS 05 missing gate row fails closed');
@@ -293,7 +277,7 @@ JS
 
 # Reverse lock order: an insert already holding the gate lock can commit before closure.
 # The administrator must not report closure until its transaction commits.
-db -c "INSERT INTO site56_private.gate(id,opened) VALUES(true,true)"
+db -c "INSERT INTO bidu_collection_private.gate(id,opened) VALUES(true,true)"
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
@@ -317,11 +301,11 @@ try{
  writer.stdin.write("BEGIN; "+insert('site57-before@example.invalid')+"; SELECT 'WRITER_LOCKED';\n");
  for(let i=0;i<100&&!out.includes('WRITER_LOCKED');i++)await sleep(50);
  assert(out.includes('WRITER_LOCKED'),err);
- const timeout=sql("SET lock_timeout='250ms'; UPDATE site56_private.gate SET opened=false",false);
+ const timeout=sql("SET lock_timeout='250ms'; UPDATE bidu_collection_private.gate SET opened=false",false);
  assert.match(timeout.stderr,/lock timeout/);
- assert.equal(sql("SELECT opened FROM site56_private.gate").stdout.trim(),'t');
+ assert.equal(sql("SELECT opened FROM bidu_collection_private.gate").stdout.trim(),'t');
  console.log('SITE57 PASS 01 closure timeout does not falsely report closed');
- closer=spawn('docker',[...args,'-c',"SET lock_timeout='8s'; UPDATE site56_private.gate SET opened=false /* site57_closer */"],{stdio:['ignore','pipe','pipe']});
+ closer=spawn('docker',[...args,'-c',"SET lock_timeout='8s'; UPDATE bidu_collection_private.gate SET opened=false /* site57_closer */"],{stdio:['ignore','pipe','pipe']});
  let cerr='';closer.stderr.on('data',b=>cerr+=b);
  const cd=new Promise((resolve,reject)=>{closer.once('error',reject);closer.once('close',resolve);});
  let waiting=false;
@@ -333,7 +317,7 @@ try{
  writer.stdin.end('COMMIT;\n');
  assert.equal(await done,0,err);assert.equal(await cd,0,cerr);
  assert.equal(sql("SELECT count(*) FROM public.waitlist WHERE email='site57-before@example.invalid'").stdout.trim(),'1');
- assert.equal(sql("SELECT opened FROM site56_private.gate").stdout.trim(),'f');
+ assert.equal(sql("SELECT opened FROM bidu_collection_private.gate").stdout.trim(),'f');
  console.log('SITE57 PASS 02 earlier writer commits before acknowledged closure');
  assert.match(sql(insert('site57-after@example.invalid'),false).stderr,/collection closed/);
  assert.equal(sql("SELECT count(*) FROM public.waitlist WHERE email='site57-after@example.invalid'").stdout.trim(),'0');
