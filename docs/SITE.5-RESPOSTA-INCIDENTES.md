@@ -1,0 +1,17 @@
+# SITE.5.3 — Resposta a incidentes (proposta)
+Estado: inscrições bloqueadas; sem autorização de alteração de produção. Responsável e suplente ainda não designados.
+## Classificação e acionamento
+P1: suspeita de exposição de dados pessoais, credencial privilegiada comprometida, inscrição indevida ou perda de integridade. Acionar controlador e responsável imediatamente; manter coleta e comunicações bloqueadas. P2: indisponibilidade ou abuso sem evidência de exposição; investigar e escalar se houver risco. P3: falha isolada sem impacto relevante; registrar e acompanhar. Metas internas propostas: triagem em até 30 minutos após ciência, contenção prioritária; não constituem SLA comprovado.
+## Contenção
+1. Registrar horário de ciência, sintomas, escopo e versão implantada. Não testar com dados reais.
+2. Operador autorizado confirma BIDU_WAITLIST_MODE diferente de production na função remota; se necessário e autorizado, alterar para modo fechado seguindo procedimento do fornecedor. Não presumir que alterar apenas interface bloqueia API. Confirmar HTTP 403 pilot_closed em POST sintético vazio com origem autorizada; confirmar contador agregado e ausência de novas gravações. Se falhar, escalar para isolamento autorizado da API.
+3. Suspender comunicações; preservar logs mínimos em armazenamento privado. Em suspeita de credencial comprometida, revogar/rotacionar credenciais afetadas com autorização, verificar dependências e acesso administrativo. Não incluir chaves ou dados pessoais em issues, CI ou mensagens públicas.
+4. Verificar GitHub (commits, permissões e workflows), Render (deploy ativo), Supabase (logs, grants e cron), Cloudflare (Turnstile e acessos). Não executar purge manual, restaurar backup ou fazer merge durante triagem sem autorização.
+## Evidências e comunicação
+Registrar identificador, horário e fuso, fonte, ações, responsável, impacto conhecido, hipóteses, medidas e decisão de comunicação. Preservar integridade e restringir acesso; distinguir fatos de hipóteses. Controlador avalia risco ou dano relevante aos titulares e comunica ANPD e titulares quando exigido, adotando como meta conservadora três dias úteis a partir da ciência de que dados pessoais foram afetados, sem presumir exceções ou prorrogações. Revisão jurídica deve verificar enquadramento e prazos específicos; não atrasar comunicação obrigatória à espera de investigação completa. Fonte: https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis e Resolução CD/ANPD 15/2024. Nenhuma comunicação real realizada. Definir retenção legal dos registros de incidentes separadamente da retenção da lista de espera.
+## Recuperação
+Corrigir causa em branch isolada, executar CI e restauração descartável quando aplicável, reconciliar exclusões e revogações, conferir privilégios e segurança pública. Retomar coleta somente após aprovação expressa e verificação dos requisitos operacionais; merge, implantação e abertura são decisões distintas.
+## Exercício fictício
+Simular alerta de exposição, registrar ciência, classificar P1, verificar fechamento via testes existentes, simular preservação de evidências e decisão de comunicação, validar recuperação e manter bloqueio até autorização. Exercício humano e tempos reais pendentes; nenhum incidente real identificado ou declarado neste documento.
+## Restrições
+Preservar PRs #10 e #13; PR #15 em rascunho; sem merge, mudança remota, contratação ou abertura. Não publicar evidências privadas.
