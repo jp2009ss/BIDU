@@ -1,0 +1,53 @@
+name: MVP database (isolated)
+on:
+  pull_request:
+    paths:
+      - 'mvp/**'
+      - '.github/workflows/mvp-database-check.yml'
+permissions:
+  contents: read
+concurrency:
+  group: mvp-db-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  local-db:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CI: "true"
+    defaults:
+      run:
+        working-directory: mvp
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.39.2
+      - name: Check CLI and verify versioned migration
+        run: |
+          supabase --version
+          supabase status --help
+          supabase migration list --help
+          supabase start --help
+          supabase db reset --help
+          supabase test db --help
+          test ! -e supabase/.temp/project-ref
+          bash prepare-migrations.sh
+      - name: Start isolated Supabase and apply versioned migration and seed
+        run: |
+          test ! -e supabase/.temp/project-ref
+          supabase start
+          supabase migration list --local
+      - name: Validate seed and database contract (pgTAP)
+        run: supabase test db --local
+      - name: Test concurrent database transactions
+        run: python3 test-concurrency.py
+      - name: Verify HTTP authentication and RLS on disposable stack
+        run: python3 test-auth-http.py
+      - name: Stop disposable stack
+        if: always()
+        timeout-minutes: 1
+        run: supabase stop --no-backup
