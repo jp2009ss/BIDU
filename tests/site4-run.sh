@@ -83,3 +83,39 @@ END $test$;
 ROLLBACK;
 SQL
 echo 'SITE4_EXTRA_PASS: 7/7'
+
+# Fault injection is restricted to the local adapter and synthetic addresses.
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+const send=(email,nome='Pessoa ficticia')=>fetch('http://127.0.0.1:4175/waitlist',{method:'POST',headers:{Origin:'http://127.0.0.1:4174','Content-Type':'application/json'},body:JSON.stringify({nome,email,whatsapp:null,perfil:'Tutor',consent:true,consent_version:'waitlist-v4',captcha:'synthetic'}),signal:AbortSignal.timeout(10000)});
+for(const phase of ['before','after']){
+ const response=await send('site4-'+phase+'-failure@example.invalid');
+ assert.equal(response.status,503);
+ assert.deepEqual(await response.json(),{error:'unavailable'});
+}
+console.log('SITE4 PASS 08 transport failures never return false success');
+JS
+db <<'SQL'
+DO $test$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.waitlist WHERE email='site4-before-failure@example.invalid') OR (SELECT count(*) FROM public.waitlist WHERE email='site4-after-failure@example.invalid')<>1 THEN RAISE EXCEPTION 'fault injection persistence mismatch'; END IF;
+ RAISE NOTICE 'SITE4 PASS 09 pre-commit failure leaves no row; post-commit loss preserves row';
+END $test$;
+CREATE TABLE public.site4_fault_snapshot AS SELECT * FROM public.waitlist;
+SQL
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+for(const phase of ['before','after']){
+ const response=await fetch('http://127.0.0.1:4175/waitlist',{method:'POST',headers:{Origin:'http://127.0.0.1:4174','Content-Type':'application/json'},body:JSON.stringify({nome:'Nome de nova tentativa',email:'site4-'+phase+'-failure@example.invalid',whatsapp:null,perfil:'Tutor',consent:true,consent_version:'waitlist-v4',captcha:'synthetic'}),signal:AbortSignal.timeout(10000)});
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{accepted:true});
+}
+JS
+db <<'SQL'
+DO $test$
+BEGIN
+ IF (SELECT count(*) FROM public.waitlist)<>9 OR (SELECT count(*) FROM public.waitlist WHERE email IN ('site4-before-failure@example.invalid','site4-after-failure@example.invalid'))<>2 OR EXISTS(SELECT * FROM public.site4_fault_snapshot EXCEPT SELECT * FROM public.waitlist) THEN RAISE EXCEPTION 'retry duplicated or overwrote existing evidence'; END IF;
+ RAISE NOTICE 'SITE4 PASS 10 retry recovers both cases without changing prior consent';
+END $test$;
+SQL
+echo 'SITE4_RECOVERY_PASS: 3/3'
