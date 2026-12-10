@@ -3,10 +3,11 @@ import type { FormEvent } from 'react';
 import { Link,useNavigate } from 'react-router-dom';
 import { DEMO_EMAIL,CAREGIVER_EMAIL,DEMO_PASSWORD,demoRole } from './validation';
 import { useDemoSession } from './Session';
+import {demoHome} from './roleRoutes';
 export function Login(){
   const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[show,setShow]=useState(false),[error,setError]=useState('');
   const navigate=useNavigate();const {login}=useDemoSession();
-  function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const role=demoRole(email,password);if(!role){setError('Use as credenciais fictícias indicadas abaixo.');setPassword('');return;}setPassword('');setError('');login(role);navigate(role==='tutor'?'/tutor':'/cuidador',{replace:true});}
+  function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const role=demoRole(email,password);if(!role){setError('Use as credenciais fictícias indicadas abaixo.');setPassword('');return;}setPassword('');setError('');login(role);navigate(demoHome(role),{replace:true});}
   return <section className="mx-auto max-w-lg panel"><p className="muted">ACESSO DE DEMONSTRAÇÃO</p><h1 className="mt-2 text-3xl font-extrabold">Bem-vindo de volta!</h1><p className="mt-3 text-muted">Experimente a área do tutor ou cuidador com uma conta fictícia. Não use sua senha real.</p>
     <form className="mt-7 grid gap-5" onSubmit={submit}>
       <label className="label" htmlFor="email">E-mail fictício<input className="mt-2" id="email" type="email" autoComplete="off" maxLength={120} required value={email} onChange={e=>setEmail(e.target.value)} /></label>

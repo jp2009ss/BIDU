@@ -1,0 +1,22 @@
+import {describe,it,expect} from 'vitest';
+import {initialState,apply,canCancel} from './model';
+import type {Action} from './model';
+const now=Date.UTC(2026,11,9,12);
+const seed=()=>initialState(now);
+const request:Action={type:'request',id:'new',slotId:'slot-a',petIds:['pet-luna'],now};
+describe('synthetic tutor domain',()=>{
+ it('creates requested version one and notice',()=>{const s=seed();const r=apply(s,request);expect(r.error).toBeUndefined();expect(r.state.walks.at(-1)).toMatchObject({status:'requested',version:1,caregiverId:'carer-a'});expect(r.state.notices).toHaveLength(2);expect(s.walks).toHaveLength(1)});
+ it('rejects empty selection',()=>expect(apply(seed(),{...request,petIds:[]}).error).toBeTruthy());
+ it('rejects non-dog and unknown pets',()=>{for(const id of ['pet-mimi','foreign'])expect(apply(seed(),{...request,petIds:[id]}).error).toBeTruthy()});
+ it('rejects duplicate pets',()=>expect(apply(seed(),{...request,petIds:['pet-luna','pet-luna']}).error).toBeTruthy());
+ it('rejects missing or elapsed slots',()=>{expect(apply(seed(),{...request,slotId:'unknown'}).error).toBeTruthy();expect(apply(seed(),{...request,now:now+3*86400000}).error).toBeTruthy()});
+ it('rejects repeated id',()=>expect(apply(apply(seed(),request).state,request).error).toBeTruthy());
+ it('creates and edits an unreferenced pet',()=>{const s=seed();const p={id:'new-pet',name:' Max ',species:'dog',size:'large'} as const;const r=apply(s,{type:'savePet',pet:p});expect(r.state.pets.at(-1)?.name).toBe('Max');expect(apply(r.state,{type:'savePet',pet:{...p,name:'Rex'}}).state.pets.at(-1)?.name).toBe('Rex')});
+ it('rejects invalid pet name',()=>expect(apply(seed(),{type:'savePet',pet:{id:'bad',name:' ',species:'dog',size:'small'}}).error).toBeTruthy());
+ it('protects referenced pet species and deletion',()=>{const s=seed();expect(apply(s,{type:'deletePet',id:'pet-luna'}).error).toBeTruthy();expect(apply(s,{type:'savePet',pet:{id:'pet-luna',name:'Luna',species:'cat',size:'medium'}}).error).toBeTruthy()});
+ it('deletes unreferenced pet',()=>expect(apply(seed(),{type:'deletePet',id:'pet-mimi'}).state.pets).toHaveLength(1));
+ it('cancels future request and increments version',()=>{const s=apply(seed(),request).state;const r=apply(s,{type:'cancel',id:'new',now});expect(r.state.walks.at(-1)).toMatchObject({status:'cancelled',version:2});expect(r.state.notices).toHaveLength(3);expect(apply(r.state,{type:'cancel',id:'new',now}).error).toBeTruthy()});
+ it('cannot cancel terminal or started walk',()=>{const s=seed();expect(apply(s,{type:'cancel',id:'walk-history',now}).error).toBeTruthy();const w=apply(s,request).state.walks.at(-1)!;expect(canCancel(w,w.start)).toBe(false)});
+ it('marks notification read without mutation',()=>{const s=seed();expect(apply(s,{type:'read',id:'welcome'}).state.notices[0]?.read).toBe(true);expect(s.notices[0]?.read).toBe(false)});
+ it('validates profile name',()=>{expect(apply(seed(),{type:'profile',name:' '}).error).toBeTruthy();expect(apply(seed(),{type:'profile',name:' Tutor fictício '}).state.name).toBe('Tutor fictício')});
+});
