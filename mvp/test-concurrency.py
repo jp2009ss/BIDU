@@ -25,8 +25,11 @@ def run(sql, expected=None):
 def actor(i):
     uid = f"10000000-0000-4000-8000-00000000000{i}"
     return f"set role authenticated; set request.jwt.claim.sub='{uid}';"
+# Anchor intervals to actual seed availability, not UTC midnight or wall clock drift.
+anchor = run("select extract(epoch from min(start_at))::bigint from bidu_mvp.availability_slots;")
+assert anchor.isdigit(), "missing synthetic slot"
 def request(t,c,k):
-    return run(actor(t)+f"select bidu_mvp.request_walk('10000000-0000-4000-8000-00000000000{c}',date_trunc('day',now())+interval '36 hours',date_trunc('day',now())+interval '37 hours',array['20000000-0000-4000-8000-00000000000{t}'::uuid],'{k}') ->> 'id';")
+    return run(actor(t)+f"select bidu_mvp.request_walk('10000000-0000-4000-8000-00000000000{c}',to_timestamp({anchor})+interval '1 hour',to_timestamp({anchor})+interval '2 hours',array['20000000-0000-4000-8000-00000000000{t}'::uuid],'{k}') ->> 'id';")
 def pair(sqls):
     barrier=threading.Barrier(2)
     def task(sql):
@@ -46,7 +49,7 @@ assert run("select count(*) from bidu_mvp.walks where status='accepted';")=="1"
 assert run("select count(*) from bidu_mvp.walk_events;")=="3"
 print("PASS competing acceptance: exactly one reservation, no orphan event")
 # Both sessions retry the same request key on another nonoverlapping interval.
-sql=actor(5)+"""select bidu_mvp.request_walk('10000000-0000-4000-8000-000000000004',date_trunc('day',now())+interval '38 hours',date_trunc('day',now())+interval '39 hours',array['20000000-0000-4000-8000-000000000005'::uuid],'40000000-0000-4000-8000-000000000005') ->> 'id';"""
+sql=actor(5)+f"""select bidu_mvp.request_walk('10000000-0000-4000-8000-000000000004',to_timestamp({anchor})+interval '3 hours',to_timestamp({anchor})+interval '4 hours',array['20000000-0000-4000-8000-000000000005'::uuid],'40000000-0000-4000-8000-000000000005') ->> 'id';"""
 out=pair([sql,sql])
 assert all(p.returncode==0 for p in out), [p.stderr for p in out]
 assert out[0].stdout.strip()==out[1].stdout.strip()
