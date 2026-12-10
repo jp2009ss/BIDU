@@ -123,3 +123,88 @@ echo 'SITE4_RECOVERY_PASS: 3/3'
 # Model-only revocation exercise, rolled back; no production schema change.
 db < tests/site4-revocation.sql
 echo 'SITE4_REVOCATION_MODEL_PASS: 4/4'
+
+# SITE.5.1: real logical backup/restore, synthetic data only, no network access.
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync,statSync,utimesSync,readdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const container=process.env.BIDU_SITE4_CONTAINER;
+assert.match(container,/^bidu-site4-[0-9]+$/);
+const dir=mkdtempSync(join(tmpdir(),'bidu-site51-'));
+const key=randomBytes(32);
+const magic=Buffer.from('BIDU-AES-GCM-1');
+function run(args,input){
+ const result=spawnSync('docker',['exec','-i',container,...args],{input,maxBuffer:16*1024*1024});
+ if(result.error||result.status!==0) throw Error('disposable PostgreSQL command failed: '+args[0]);
+ return result.stdout;
+}
+function sql(database,query){
+ return run(['psql','-X','-At','-v','ON_ERROR_STOP=1','-U','postgres','-d',database,'-c',query]).toString().trim();
+}
+function seal(data){
+ const iv=randomBytes(12), cipher=createCipheriv('aes-256-gcm',key,iv);
+ cipher.setAAD(magic);
+ return Buffer.concat([magic,iv, cipher.update(data),cipher.final(),cipher.getAuthTag()]);
+}
+function open(data,k=key){
+ assert(data.subarray(0,magic.length).equals(magic));
+ assert(data.length>=magic.length+28);
+ const decipher=createDecipheriv('aes-256-gcm',k,data.subarray(magic.length,magic.length+12));
+ decipher.setAAD(magic);
+ decipher.setAuthTag(data.subarray(-16));
+ return Buffer.concat([decipher.update(data.subarray(magic.length+12,-16)),decipher.final()]);
+}
+const snapshot="select coalesce(jsonb_agg(to_jsonb(w) order by email),'[]'::jsonb)::text from public.waitlist w";
+try{
+ const source=sql('site4',snapshot);
+ assert.equal(JSON.parse(source).length,9);
+ assert(JSON.parse(source).every(x=>x.email.endsWith('@example.invalid')));
+ const dump=run(['pg_dump','-U','postgres','-d','site4','-Fc','-t','public.waitlist']);
+ const file=join(dir,'current.bidu.enc');
+ writeFileSync(file,seal(dump),{mode:0o600,flag:'wx'});
+ const encrypted=readFileSync(file);
+ assert.equal(statSync(file).mode&0o777,0o600);
+ assert.deepEqual(open(encrypted),dump);
+ assert(!encrypted.includes(Buffer.from('site4-tutor@example.invalid')));
+ console.log('SITE51 PASS 01 logical dump encrypted and authenticated with restricted file permissions');
+ assert.throws(()=>open(encrypted,randomBytes(32)));
+ const tampered=Buffer.from(encrypted);tampered[magic.length+12]^=1;
+ assert.throws(()=>open(tampered));
+ console.log('SITE51 PASS 02 wrong key and tampered ciphertext rejected');
+ run(['createdb','-U','postgres','site51_restore']);
+ run(['pg_restore','-U','postgres','-d','site51_restore','--exit-on-error'],open(encrypted));
+ assert.equal(sql('site51_restore',snapshot),source);
+ assert.equal(sql('site51_restore',"select relrowsecurity from pg_class where oid='public.waitlist'::regclass"),'t');
+ assert.equal(sql('site51_restore',"select has_table_privilege('anon','public.waitlist','SELECT') or has_table_privilege('authenticated','public.waitlist','SELECT') or has_table_privilege('service_role','public.waitlist','DELETE')"),'f');
+ console.log('SITE51 PASS 03 real pg_restore preserves all records, RLS and sampled grants');
+ // Newer synthetic events, deliberately independent of the older encrypted dump.
+ sql('site51_restore',"create schema recovery_private; revoke all on schema recovery_private from public,anon,authenticated,service_role; create table recovery_private.events(email text primary key,kind text not null check(kind in ('delete','revoke'))); revoke all on recovery_private.events from public,anon,authenticated,service_role; insert into recovery_private.events values ('site4-care@example.invalid','delete'),('site4-tutor@example.invalid','revoke');");
+ sql('site51_restore',"delete from public.waitlist w using recovery_private.events e where w.email=e.email and e.kind='delete'");
+ const restored=JSON.parse(sql('site51_restore',snapshot));
+ assert.deepEqual(restored,JSON.parse(source).filter(x=>x.email!=='site4-care@example.invalid'));
+ console.log('SITE51 PASS 04 newer deletion applied without altering other restored evidence');
+ const eligible=JSON.parse(sql('site51_restore',"select coalesce(jsonb_agg(w.email order by w.email),'[]'::jsonb) from public.waitlist w where not exists(select 1 from recovery_private.events e where e.email=w.email)"));
+ assert.equal(eligible.length,7);
+ assert(!eligible.includes('site4-tutor@example.invalid')&&!eligible.includes('site4-care@example.invalid'));
+ console.log('SITE51 PASS 05 newer revocation excluded from simulated recipient selection');
+ // Exercise disposal using a synthetic 7-day backup lifetime, not an approved policy.
+ const now=Date.now(), limit=7*86400000;
+ const expired=join(dir,'expired.bidu.enc');
+ writeFileSync(expired,seal(dump),{mode:0o600,flag:'wx'});
+ utimesSync(expired,new Date(now-limit-86400000),new Date(now-limit-86400000));
+ for(const name of readdirSync(dir)){
+  const p=join(dir,name),s=statSync(p);
+  if(name.endsWith('.bidu.enc')&&s.isFile()&&s.mtimeMs<=now-limit)rmSync(p);
+ }
+ assert.deepEqual(readdirSync(dir),['current.bidu.enc']);
+ console.log('SITE51 PASS 06 synthetic expired backup removed while current backup retained');
+}finally{
+ key.fill(0);
+ rmSync(dir,{recursive:true,force:true});
+}
+console.log('SITE51_BACKUP_PASS: 6/6');
+JS
