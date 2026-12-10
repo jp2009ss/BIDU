@@ -1,8 +1,15 @@
 export const DEMO_EMAIL='tutor@example.invalid';
+export const ADMIN_EMAIL='admin@example.invalid';
 export const DEMO_PASSWORD='bidu-demo';
 export type DemoRole='tutor'|'caregiver';
 export function validDemoLogin(email:string,password:string):boolean {
-  return email.trim().toLowerCase()===DEMO_EMAIL && password===DEMO_PASSWORD;
+  return demoSessionRole(email,password)!==null;
+}
+export type SessionRole='tutor'|'admin';
+export function demoSessionRole(email:string,password:string):SessionRole|null {
+ if(password!==DEMO_PASSWORD)return null;
+ const normalized=email.trim().toLowerCase();
+ return normalized===DEMO_EMAIL?'tutor':normalized===ADMIN_EMAIL?'admin':null;
 }
 export function validateDemoRegistration(name:string,email:string,role:string):string|null {
   if(name.trim().length<2||name.trim().length>120) return 'Informe um nome fictício de 2 a 120 caracteres.';
