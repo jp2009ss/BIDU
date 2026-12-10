@@ -35,3 +35,51 @@ BEGIN
 END $test$;
 SQL
 echo 'SITE4 browser persistence passed'
+
+# Exercise concurrent and duplicate submissions through the real handler.
+db -c "CREATE TABLE public.site4_snapshot AS SELECT * FROM public.waitlist;"
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+const send=(email,nome='Pessoa ficticia')=>fetch('http://127.0.0.1:4175/waitlist',{method:'POST',headers:{Origin:'http://127.0.0.1:4174','Content-Type':'application/json'},body:JSON.stringify({nome,email,whatsapp:null,perfil:'Tutor',consent:true,consent_version:'waitlist-v4',captcha:'synthetic'})});
+async function accepted(r){assert.equal(r.status,200);assert.deepEqual(await r.json(),{accepted:true});}
+await accepted(await send(' SITE4-TUTOR@EXAMPLE.INVALID ','Nome alterado'));
+console.log('SITE4 PASS 01 duplicate existing registration accepted without disclosure');
+await Promise.all(Array.from({length:4},()=>send('site4-race@example.invalid').then(accepted)));
+console.log('SITE4 PASS 02 concurrent same-email requests accepted');
+await Promise.all(Array.from({length:4},(_,i)=>send('site4-parallel-'+i+'@example.invalid').then(accepted)));
+console.log('SITE4 PASS 03 concurrent distinct-email requests accepted');
+JS
+db <<'SQL'
+DO $test$
+BEGIN
+ IF EXISTS (SELECT * FROM public.site4_snapshot EXCEPT SELECT * FROM public.waitlist) THEN RAISE EXCEPTION 'original consent or registration overwritten'; END IF;
+ IF (SELECT count(*) FROM public.waitlist WHERE email='site4-race@example.invalid')<>1 OR (SELECT count(*) FROM public.waitlist WHERE email LIKE 'site4-parallel-%@example.invalid')<>4 OR (SELECT count(*) FROM public.waitlist)<>7 THEN RAISE EXCEPTION 'concurrent persistence incorrect'; END IF;
+ RAISE NOTICE 'SITE4 PASS 04 original records preserved and uniqueness enforced';
+END $test$;
+BEGIN;
+DO $test$
+DECLARE r text; removed integer;
+BEGIN
+ FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+  EXECUTE format('SET LOCAL ROLE %I',r);
+  BEGIN
+   DELETE FROM public.waitlist WHERE email='site4-tutor@example.invalid';
+   RAISE EXCEPTION 'unauthorized individual delete allowed: %',r;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  RESET ROLE;
+ END LOOP;
+ RAISE NOTICE 'SITE4 PASS 05 unauthorized individual delete denied';
+ DELETE FROM public.waitlist WHERE email='site4-tutor@example.invalid';
+ GET DIAGNOSTICS removed=ROW_COUNT;
+ IF removed<>1 THEN RAISE EXCEPTION 'expected exactly one deletion'; END IF;
+ IF EXISTS(SELECT 1 FROM public.waitlist WHERE email='site4-tutor@example.invalid') OR (SELECT count(*) FROM public.waitlist)<>6 OR EXISTS(SELECT * FROM public.site4_snapshot WHERE email<>'site4-tutor@example.invalid' EXCEPT SELECT * FROM public.waitlist) THEN RAISE EXCEPTION 'individual deletion affected other records'; END IF;
+ RAISE NOTICE 'SITE4 PASS 06 authorized targeted deletion preserves other registrations';
+ DELETE FROM public.waitlist WHERE email='site4-tutor@example.invalid';
+ GET DIAGNOSTICS removed=ROW_COUNT;
+ IF removed<>0 THEN RAISE EXCEPTION 'repeat deletion not idempotent'; END IF;
+ RAISE NOTICE 'SITE4 PASS 07 repeat individual deletion harmless';
+END $test$;
+ROLLBACK;
+SQL
+echo 'SITE4_EXTRA_PASS: 7/7'
