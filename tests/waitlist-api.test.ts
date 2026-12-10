@@ -82,3 +82,55 @@ Deno.test("invalid UTF-8 is rejected without provider calls",async()=>{const m=m
 
 Deno.test("optional phone, no individual attribution and exact consent version",async()=>{for(const whatsapp of [null,undefined,""]){let inserted:Record<string,unknown>|undefined;const fn:typeof fetch=async(input,init)=>{const u=String(input);if(u.includes("siteverify"))return Response.json({success:true,action:"waitlist",hostname:"bidu.onrender.com"});if(u.includes("/rpc/"))return Response.json(true);inserted=JSON.parse(String(init?.body));return new Response(null,{status:201});};const r=await createWaitlistHandler()(req({...valid,whatsapp,source:"personal-tag",campaign:"private-campaign"}),env,fn);check(r.status,200);check(inserted?.whatsapp,null);check(inserted?.source,"");check(inserted?.campaign,"");check(inserted?.consent_version,"waitlist-v4");}});
 Deno.test("old missing or invalid consent version and malformed optional phone rejected before providers",async()=>{for(const bad of [{consent_version:"waitlist-v3"},{consent_version:undefined},{whatsapp:123},{whatsapp:"abc"},{whatsapp:" "}]){const m=mock();check((await createWaitlistHandler()(req({...valid,...bad}),env,m.fn)).status,400);check(m.calls.length,0);}});
+
+Deno.test("incident: same handler rejects all new requests immediately after closure",async()=>{
+  const handler=createWaitlistHandler(),m=mock();
+  let mode="production";
+  const config=(k:string)=>k==="BIDU_WAITLIST_MODE"?mode:env(k);
+  check((await handler(req(valid),config,m.fn)).status,200);
+  const before=m.calls.length;
+  mode="pilot";
+  const requests=Array.from({length:12},()=>req(valid));
+  for(const response of await Promise.all(requests.map(r=>handler(r,config,m.fn)))){
+    check(response.status,403);check((await response.json()).error,"pilot_closed");
+  }
+  for(const request of requests)check(request.bodyUsed,false);
+  check(m.calls.length,before);
+});
+Deno.test("incident: missing backend credentials reject before reading data",async()=>{
+  for(const missing of ["SUPABASE_URL","SUPABASE_SERVICE_ROLE_KEY","BIDU_TURNSTILE_SECRET"]){
+    const m=mock(),request=req(valid);
+    const response=await createWaitlistHandler()(request,k=>k===missing?undefined:env(k),m.fn);
+    check(response.status,503);check((await response.json()).error,"unavailable");
+    check(request.bodyUsed,false);check(m.calls.length,0);
+  }
+});
+Deno.test("incident: provider failures prevent downstream insert",async()=>{
+  for(const stage of ["verify","captcha","write"]){
+    const calls:string[]=[];
+    const fn:typeof fetch=async(input,init)=>{
+      const u=String(input);
+      const step=u.includes("siteverify")?"captcha":u.includes("/rpc/")?JSON.parse(String(init?.body)).p_bucket:"insert";
+      calls.push(step);
+      if(step===stage)return new Response(null,{status:503});
+      if(step==="captcha")return Response.json({success:true,action:"waitlist",hostname:"bidu.onrender.com"});
+      if(step==="insert")throw Error("unexpected insert");
+      return Response.json(true);
+    };
+    const response=await createWaitlistHandler()(req(valid),env,fn);
+    check(response.status,503);check((await response.json()).error,"unavailable");
+    check(calls.includes("insert"),false);check(calls.at(-1),stage);
+  }
+});
+Deno.test("incident: repaired provider does not reopen collection without explicit mode",async()=>{
+  const handler=createWaitlistHandler(),m=mock();
+  let mode="production",available=false;
+  const config=(k:string)=>k==="BIDU_WAITLIST_MODE"?mode:env(k);
+  const fn:typeof fetch=async(input,init)=>available?m.fn(input,init):new Response(null,{status:503});
+  check((await handler(req(valid),config,fn)).status,503);
+  mode="pilot";available=true;
+  check((await handler(req(valid),config,fn)).status,403);check(m.calls.length,0);
+  mode="production"; // isolated simulation only, never a remote change
+  const response=await handler(req(valid),config,fn);
+  check(response.status,200);check((await response.json()).accepted,true);check(m.calls.length,4);
+});
