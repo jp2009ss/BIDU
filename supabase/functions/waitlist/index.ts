@@ -1,8 +1,13 @@
 // Public endpoint; table access remains server-only.
-export async function handleWaitlist(req: Request, env = (key: string) => Deno.env.get(key), call = fetch) {
+// Cache only the public aggregate, never personal information.
+export function createWaitlistHandler() {
+  let cached: {count:number, until:number} | undefined;
+  let pending: Promise<number> | undefined;
+  let generation = 0;
+  return async function handleWaitlist(req: Request, env = (key: string) => Deno.env.get(key), call = fetch) {
   const origin = req.headers.get("origin") || "";
   const allowed = (env("BIDU_ALLOWED_ORIGINS") || "").split(",").map(x=>x.trim()).filter(Boolean);
-  const headers = {...(allowed.includes(origin) ? {"Access-Control-Allow-Origin":origin} : {}),"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"content-type","Vary":"Origin","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Type":"application/json"};
+  const headers = {...(allowed.includes(origin) ? {"Access-Control-Allow-Origin":origin} : {}),"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"content-type","Access-Control-Max-Age":"600","Vary":"Origin","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Type":"application/json"};
   const reply = (status:number, body:unknown) => new Response(JSON.stringify(body),{status,headers});
   if (!allowed.includes(origin)) return reply(403,{error:"forbidden"});
   if (req.method === "OPTIONS") return new Response(null,{status:204,headers});
@@ -22,10 +27,21 @@ export async function handleWaitlist(req: Request, env = (key: string) => Deno.e
       return null;
     };
     if (req.method === "GET") {
-      const blocked = await limit("read"); if (blocked) return blocked;
-      const r = await call(api+"?select=id",{method:"HEAD",headers:{...auth,Prefer:"count=exact",Range:"0-0"},signal:AbortSignal.timeout(5000)});
-      const count = Number(r.headers.get("content-range")?.split("/")[1] || NaN);
-      return (r.ok || r.status===416) && Number.isSafeInteger(count) && count>=0 ? reply(200,{count}) : reply(503,{error:"unavailable"});
+      if (cached && cached.until > Date.now()) return reply(200,{count:cached.count});
+      if (!pending) {
+        const current = generation;
+        const task = (async () => {
+          const r = await call(url+"/rest/v1/rpc/waitlist_public_count", {method:"POST",headers:{...auth,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(5000)});
+          if (!r.ok) throw new Error("counter unavailable");
+          const count = await r.json();
+          if (!Number.isSafeInteger(count) || count < 0) throw new Error("invalid counter");
+          if (generation === current) cached = {count,until:Date.now()+15000};
+          return count as number;
+        })();
+        pending = task;
+        void task.finally(() => { if (pending === task) pending=undefined; }).catch(()=>{});
+      }
+      return reply(200,{count:await pending});
     }
     if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return reply(415,{error:"content"});
     if (Number(req.headers.get("content-length")) > 4096) return reply(413,{error:"size"});
@@ -36,7 +52,16 @@ export async function handleWaitlist(req: Request, env = (key: string) => Deno.e
     let raw = "", size = 0;
     while (true) {
       if (deadline.aborted) { void reader.cancel(); return reply(408,{error:"timeout"}); }
-      const {done,value} = await Promise.race([reader.read(),new Promise<never>((_,reject)=>deadline.addEventListener("abort",()=>{void reader.cancel();reject(new Error("timeout"));},{once:true}))]);
+      let cancelRead: (() => void) | undefined;
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try {
+        chunk = await Promise.race([reader.read(),new Promise<never>((_,reject)=>{
+          cancelRead=()=>{void reader.cancel().catch(()=>{});reject(new Error("timeout"));};
+          deadline.addEventListener("abort",cancelRead,{once:true});
+        })]);
+      } catch { return reply(408,{error:"timeout"}); }
+      finally { if(cancelRead) deadline.removeEventListener("abort",cancelRead); }
+      const {done,value}=chunk;
       if (done) break;
       size += value.byteLength;
       if (size > 4096) { await reader.cancel(); return reply(413,{error:"size"}); }
@@ -51,14 +76,19 @@ export async function handleWaitlist(req: Request, env = (key: string) => Deno.e
     if (phone.length===10 || phone.length===11) phone="55"+phone;
     if (nome.length<2 || nome.length>120 || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^55[1-9][0-9]{9,10}$/.test(phone) || !["Tutor","Cuidador"].includes(d.perfil) || d.consent!==true) return reply(400,{error:"invalid"});
     if (typeof d.captcha !== "string" || d.captcha.length < 1 || d.captcha.length > 2048) return reply(400,{error:"captcha"});
-    const blocked = await limit("write"); if (blocked) return blocked;
+    const blocked = await limit("verify"); if (blocked) return blocked;
     const verification = await call("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",body:new URLSearchParams({secret,response:d.captcha}),signal:AbortSignal.timeout(5000)});
     if (!verification.ok) return reply(503,{error:"unavailable"});
     const verdict = await verification.json();
     if (verdict.success !== true || verdict.action !== "waitlist" || verdict.hostname !== new URL(origin).hostname) return reply(400,{error:"captcha"});
+    const writeBlocked = await limit("write"); if (writeBlocked) return writeBlocked;
     const short = (v:unknown) => typeof v==="string" && /^[a-zA-Z0-9_-]{1,100}$/.test(v) ? v : "";
     const r = await call(api+"?on_conflict=email",{method:"POST",headers:{...auth,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify({nome,email,whatsapp:phone,perfil:d.perfil,source:short(d.source),campaign:short(d.campaign),consent_version:"waitlist-v3"}),signal:AbortSignal.timeout(5000)});
-    return r.ok ? reply(200,{accepted:true}) : reply(503,{error:"unavailable"});
+    if (!r.ok) return reply(503,{error:"unavailable"});
+    generation++; cached=undefined; pending=undefined;
+    return reply(200,{accepted:true});
   } catch { return reply(503,{error:"unavailable"}); }
+  };
 }
+export const handleWaitlist = createWaitlistHandler();
 if (import.meta.main) Deno.serve(req => handleWaitlist(req));
