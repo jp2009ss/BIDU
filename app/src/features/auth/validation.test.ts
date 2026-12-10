@@ -15,3 +15,10 @@ describe('integrated demonstration roles',()=>{
  it('rejects wrong caregiver password and administrative or unprovisioned identity',()=>{expect(demoRole(CAREGIVER_EMAIL,'wrong')).toBeNull();expect(demoRole('admin@example.invalid',DEMO_PASSWORD)).toBeNull();expect(demoRole('new@example.invalid',DEMO_PASSWORD)).toBeNull()});
  it('maps the roles to distinct home routes',()=>{expect(demoHome('tutor')).toBe('/tutor');expect(demoHome('caregiver')).toBe('/cuidador')});
 });
+
+import {ADMIN_EMAIL,demoSessionRole} from './validation';
+describe('administrative session identity',()=>{
+ it('recognizes only pre-provisioned admin credentials in the session resolver',()=>{expect(demoSessionRole(ADMIN_EMAIL,DEMO_PASSWORD)).toBe('admin');expect(demoSessionRole(ADMIN_EMAIL,'wrong')).toBeNull();expect(demoRole(ADMIN_EMAIL,DEMO_PASSWORD)).toBeNull()});
+ it('preserves both operational logins and maps all three homes',()=>{expect(demoSessionRole(DEMO_EMAIL,DEMO_PASSWORD)).toBe('tutor');expect(demoSessionRole(CAREGIVER_EMAIL,DEMO_PASSWORD)).toBe('caregiver');expect(demoHome('admin')).toBe('/admin')});
+ it('does not provision administrative role via registration',()=>expect(validateDemoRegistration('Admin exemplo',ADMIN_EMAIL,'admin')).not.toBeNull());
+});

@@ -1,2 +1,2 @@
-import type {DemoRole} from './validation';
-export const demoHome=(role:DemoRole)=>({tutor:'/tutor',caregiver:'/cuidador'} as const)[role];
+import type {SessionRole} from './validation';
+export const demoHome=(role:SessionRole)=>({tutor:'/tutor',caregiver:'/cuidador',admin:'/admin'} as const)[role];
