@@ -33,3 +33,5 @@ jobs:
         run: npx --no-install playwright install --with-deps chromium
       - name: Browser regression and accessibility
         run: npm run test:e2e
+
+# M2.6.1: revalidate consolidated baseline 150f513 in isolated PR CI.
