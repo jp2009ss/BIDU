@@ -330,3 +330,17 @@ button.btn {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* SITE.2: narrow screens and explicit disabled state. */
+.btn:disabled { opacity:.55; cursor:not-allowed; filter:none; }
+.field input,.field select,#captcha { min-width:0; max-width:100%; }
+.goal { flex-wrap:wrap; gap:.5rem; }
+.track { margin-inline:22px; }
+footer { overflow-wrap:anywhere; }
+@media (max-width:480px) {
+  .wrap { width:calc(100% - 2rem); }
+  .form-card { padding:1rem; }
+  .success-box { padding:1rem; }
+  .actions .btn,.form-actions .btn { width:100%; justify-content:center; text-align:center; }
+  .count .n { overflow-wrap:anywhere; }
+}

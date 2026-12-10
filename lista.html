@@ -18,10 +18,10 @@
 
       <div id="intro-view">
         <h1>Entre na fila do Bidu.</h1>
-        <p>Estamos preparando o lançamento. As inscrições estão temporariamente suspensas.</p><p role="status">Modo piloto: não envie dados pessoais. A lista de espera ainda não está aberta.</p>
+        <p id="introCopy">Estamos preparando o lançamento. As inscrições estão temporariamente suspensas.</p><p id="availabilityStatus" role="status">Modo piloto: não envie dados pessoais. A lista de espera ainda não está aberta.</p>
         <div class="count" role="group" aria-labelledby="lbl">
           <span class="n" id="n" aria-hidden="true">—</span>
-          <span class="sr" id="srn"></span>
+          <span class="sr" id="srn" role="status">Consultando contador</span>
           <span class="l" id="lbl">pessoas na lista</span>
         </div>
         <div class="track" aria-hidden="true">
@@ -29,21 +29,21 @@
           <img id="mk" src="img/logo.png" alt="" width="44" height="45">
         </div>
         <p class="goal">
-          <span id="first" hidden>As inscrições ainda não começaram.</span>
+          <span id="first" hidden>Ainda não há inscrições confirmadas.</span>
           <span id="goalTxt">Meta: 200 pessoas</span>
         </p>
 
         <div class="actions">
           <button class="btn" id="openFormBtn" disabled>Inscrições em breve</button>
+          <button type="button" class="btn ghost" id="retryCount">Atualizar contador</button>
           <a class="btn ghost" href="index.html">Conhecer o Bidu</a>
         </div>
       </div>
 
       <!-- Formulário de Captura (Lead / CRM / WhatsApp / Planilha) -->
-      <section id="form-section" class="form-card" hidden style="display:none;">
+      <section id="form-section" class="form-card" hidden>
         <h2>Cadastre-se na Lista VIP</h2>
-        <p role="note">Modo piloto: inscrições bloqueadas até autorização formal de lançamento.</p>
-        <p>Não preencha nem envie dados pessoais.</p>
+        <p>Informe seus dados para receber avisos sobre o lançamento. O cadastro não representa uma reserva de passeio.</p>
 
         <form id="leadForm" class="lead-form" method="post" inert>
           <div class="field">
@@ -72,6 +72,7 @@
           </div>
 
           <div id="captcha"></div>
+          <button type="button" class="btn ghost" id="retryCaptcha" hidden>Tentar verificação novamente</button>
           <p id="formStatus" role="status" aria-live="polite"></p>
           <div class="form-actions">
             <button type="submit" class="btn" id="submitWhatsapp" disabled>Entrar na lista de espera</button>
@@ -81,7 +82,7 @@
 
         <div id="successMessage" hidden class="success-box">
           <h3>Solicitação recebida!</h3>
-          <p>Sua solicitação foi processada. Obrigado pelo interesse no Bidu!</p>
+          <p>Sua solicitação foi processada. Se este e-mail já estiver cadastrado, o registro anterior será mantido. Obrigado pelo interesse no Bidu!</p>
           <div class="form-actions" style="justify-content: center;">
             <a id="waLink" hidden class="btn" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a>
             <a href="index.html" class="btn ghost">Voltar ao início</a>
@@ -97,6 +98,7 @@
       </footer>
     </main>
     
+    <noscript><p>Ative o JavaScript para consultar o contador e utilizar a lista de espera.</p></noscript>
     <script src="waitlist-config.js"></script>
     <script src="lista.js"></script>
   </body>

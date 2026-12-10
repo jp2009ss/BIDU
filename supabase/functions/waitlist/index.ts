@@ -21,7 +21,6 @@ export function createWaitlistHandler() {
   try {
     if (!["GET","POST"].includes(req.method)) return reply(405,{error:"method"});
     const secret = env("BIDU_TURNSTILE_SECRET");
-    if (!secret) return reply(503,{error:"unavailable"});
     const limit = async (bucket: string) => {
       const quota = await call(url+"/rest/v1/rpc/waitlist_allow", {method:"POST",headers:{...auth,"Content-Type":"application/json"},body:JSON.stringify({p_bucket:bucket}),signal:AbortSignal.timeout(5000)});
     if (!quota.ok) return reply(503,{error:"unavailable"});
@@ -45,6 +44,7 @@ export function createWaitlistHandler() {
       }
       return reply(200,{count:await pending});
     }
+    if (!secret) return reply(503,{error:"unavailable"});
     if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return reply(415,{error:"content"});
     if (Number(req.headers.get("content-length")) > 4096) return reply(413,{error:"size"});
     const reader = req.body?.getReader();
@@ -67,9 +67,9 @@ export function createWaitlistHandler() {
       if (done) break;
       size += value.byteLength;
       if (size > 4096) { await reader.cancel(); return reply(413,{error:"size"}); }
-      raw += decoder.decode(value,{stream:true});
+      try { raw += decoder.decode(value,{stream:true}); } catch { void reader.cancel().catch(()=>{}); return reply(400,{error:"invalid"}); }
     }
-    raw += decoder.decode();
+    try { raw += decoder.decode(); } catch { return reply(400,{error:"invalid"}); }
     let d; try { d=JSON.parse(raw); } catch { return reply(400,{error:"invalid"}); }
     if (!d || typeof d !== "object" || Array.isArray(d)) return reply(400,{error:"invalid"});
     const nome = typeof d.nome==="string" ? d.nome.trim() : "";
