@@ -18,7 +18,7 @@
 
       <div id="intro-view">
         <h1>Entre na fila do Bidu.</h1>
-        <p>Estamos preparando o lançamento. Quem entra na lista recebe o aviso assim que os passeios começarem.</p>
+        <p>Estamos preparando o lançamento. As inscrições estão temporariamente suspensas.</p><p role="status">Modo piloto: não envie dados pessoais. A lista de espera ainda não está aberta.</p>
         <div class="count" role="group" aria-labelledby="lbl">
           <span class="n" id="n" aria-hidden="true">—</span>
           <span class="sr" id="srn"></span>
@@ -29,23 +29,23 @@
           <img id="mk" src="img/logo.png" alt="" width="44" height="45">
         </div>
         <p class="goal">
-          <span id="first" hidden>Seja a primeira pessoa da lista.</span>
+          <span id="first" hidden>As inscrições ainda não começaram.</span>
           <span id="goalTxt">Meta: 200 pessoas</span>
         </p>
 
         <div class="actions">
-          <button class="btn" id="openFormBtn">Garantir meu lugar na lista</button>
+          <button class="btn" id="openFormBtn" disabled>Inscrições em breve</button>
           <a class="btn ghost" href="index.html">Conhecer o Bidu</a>
         </div>
       </div>
 
       <!-- Formulário de Captura (Lead / CRM / WhatsApp / Planilha) -->
-      <section id="form-section" class="form-card" style="display:none;">
+      <section id="form-section" class="form-card" hidden style="display:none;">
         <h2>Cadastre-se na Lista VIP</h2>
-        <p role="note">Ambiente de validação: use apenas dados fictícios até a confirmação da identidade do responsável e da operacionalidade do contato oficial.</p>
-        <p>Preencha os dados de teste para validar o acesso antecipado.</p>
+        <p role="note">Modo piloto: inscrições bloqueadas até autorização formal de lançamento.</p>
+        <p>Não preencha nem envie dados pessoais.</p>
 
-        <form id="leadForm" class="lead-form" method="post">
+        <form id="leadForm" class="lead-form" method="post" inert>
           <div class="field">
             <label for="nome">Seu Nome</label>
             <input type="text" id="nome" name="nome" required minlength="2" maxlength="120" autocomplete="name" placeholder="Ex: Maria Silva">

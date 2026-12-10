@@ -1,6 +1,6 @@
 import {createWaitlistHandler} from "../supabase/functions/waitlist/index.ts";
 const origin="https://bidu.onrender.com";
-const env=(key:string)=>({BIDU_ALLOWED_ORIGINS:origin,SUPABASE_URL:"https://example.invalid",SUPABASE_SERVICE_ROLE_KEY:"fake-key",BIDU_TURNSTILE_SECRET:"fake-secret"} as Record<string,string>)[key];
+const env=(key:string)=>({BIDU_WAITLIST_MODE:"production",BIDU_ALLOWED_ORIGINS:origin,SUPABASE_URL:"https://example.invalid",SUPABASE_SERVICE_ROLE_KEY:"fake-key",BIDU_TURNSTILE_SECRET:"fake-secret"} as Record<string,string>)[key];
 const valid={nome:"Teste BIDU",email:"teste@example.com",whatsapp:"11900000000",perfil:"Tutor",consent:true,captcha:"token"};
 const req=(body:unknown, from=origin)=>new Request("https://example.invalid/waitlist",{method:"POST",headers:{"Content-Type":"application/json",Origin:from},body:JSON.stringify(body)});
 function check(value:unknown, expected:unknown){if(value!==expected)throw Error("expected "+expected+" got "+value);}
@@ -54,4 +54,23 @@ Deno.test("failed counter is not cached",async()=>{
 Deno.test("wrong captcha hostname rejected",async()=>{
   const fn:typeof fetch=async(input)=>String(input).includes("/rpc/")?Response.json(true):Response.json({success:true,action:"waitlist",hostname:"foreign.invalid"});
   check((await createWaitlistHandler()(req(valid),env,fn)).status,400);
+});
+
+Deno.test("pilot and unknown modes reject before reading body or calling providers",async()=>{
+  for(const mode of [undefined,"","pilot","Production","production ","invalid"]){
+    const m=mock(), request=req(valid);
+    const r=await createWaitlistHandler()(request,k=>k==="BIDU_WAITLIST_MODE"?mode:env(k),m.fn);
+    check(r.status,403);check((await r.json()).error,"pilot_closed");check(request.bodyUsed,false);check(m.calls.length,0);
+  }
+});
+Deno.test("pilot permits aggregate GET and preflight only",async()=>{
+  const m=mock(),handler=createWaitlistHandler(),pilot=(k:string)=>k==="BIDU_WAITLIST_MODE"?"pilot":env(k);
+  const read=await handler(new Request("https://example.invalid",{headers:{Origin:origin}}),pilot,m.fn);
+  check(read.status,200);check((await read.json()).count,1);check(m.calls.length,1);
+  const preflight=await handler(new Request("https://example.invalid",{method:"OPTIONS",headers:{Origin:origin}}),pilot,m.fn);
+  check(preflight.status,204);check(m.calls.length,1);
+});
+Deno.test("pilot blocks malformed POST without credentials or body",async()=>{
+  const m=mock();const r=await createWaitlistHandler()(new Request("https://example.invalid",{method:"POST",headers:{Origin:origin}}),k=>k==="BIDU_ALLOWED_ORIGINS"?origin:undefined,m.fn);
+  check(r.status,403);check((await r.json()).error,"pilot_closed");check(m.calls.length,0);
 });

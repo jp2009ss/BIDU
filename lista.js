@@ -5,11 +5,13 @@
   const form = $("leadForm"), submit = $("submitWhatsapp"), status = $("formStatus");
   const endpoint = config.endpoint || "";
   const configured = Boolean(config.turnstileSiteKey) && /^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/waitlist$/.test(endpoint);
+  const registrationEnabled = config.registrationEnabled === true;
+  if (registrationEnabled) { $("openFormBtn").disabled = false; $("openFormBtn").textContent = "Garantir meu lugar na lista"; $("form-section").hidden = false; form.inert = false; }
   const params = new URLSearchParams(location.search);
   const tag = value => /^[a-zA-Z0-9_-]{1,100}$/.test(value || "") ? value : "";
   try { localStorage.removeItem("lastLead"); } catch {}
   async function request(method, data) {
-    if (!configured) throw new Error("Lista temporariamente indisponível.");
+    if (!configured || (method === "POST" && !registrationEnabled)) throw new Error("Lista temporariamente indisponível.");
     const response = await fetch(endpoint, {
       method, headers: data ? {"Content-Type":"application/json"} : {}, cache:"no-store",
       signal: AbortSignal.timeout(22000),
@@ -31,6 +33,7 @@
     } catch { $("n").textContent = "—"; $("srn").textContent = "Contador indisponível"; $("first").hidden = true; }
   }
   $("openFormBtn").addEventListener("click", () => {
+    if (!registrationEnabled || !configured) return;
     $("intro-view").style.display = "none";
     $("form-section").style.display = "block";
     $("nome").focus();
@@ -45,7 +48,7 @@
   let widget;
   let ready = false;
   function loadCaptcha() {
-    if (!configured || widget !== undefined || document.getElementById("turnstile-loader")) return;
+    if (!registrationEnabled || !configured || widget !== undefined || document.getElementById("turnstile-loader")) return;
     const script=document.createElement("script");
     script.id="turnstile-loader";
     script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -57,7 +60,7 @@
   let busy = false;
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (busy || !configured || !ready || !form.reportValidity()) return;
+    if (!registrationEnabled || busy || !configured || !ready || !form.reportValidity()) return;
     const token = widget === undefined ? "" : window.turnstile.getResponse(widget);
     if (!token) { status.textContent="Conclua a verificação de segurança."; return; }
     const f = new FormData(form);

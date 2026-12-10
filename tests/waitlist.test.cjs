@@ -9,3 +9,5 @@ test("fail closed without endpoint",()=>{assert.match(js,/submit\.disabled = tru
 test("private table and unique email",()=>{assert.match(sql,/enable row level security/);assert.match(sql,/revoke all.*anon, authenticated/);assert.match(sql,/email text not null unique/);});
 
 test("captcha readiness and public endpoint",()=>{assert.match(js,/!ready/);assert.match(js,/captcha: token/);assert.match(html,/https:\/\/challenges\.cloudflare\.com/);});
+
+test("pilot frontend defaults to disabled and protects programmatic submit",()=>{assert.match(html,/id="openFormBtn" disabled/);assert.match(html,/id="leadForm"[^>]* inert/);assert.match(js,/config\.registrationEnabled === true/);assert.match(js,/if \(!registrationEnabled \|\| busy/);});

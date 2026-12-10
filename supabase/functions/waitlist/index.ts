@@ -11,6 +11,8 @@ export function createWaitlistHandler() {
   const reply = (status:number, body:unknown) => new Response(JSON.stringify(body),{status,headers});
   if (!allowed.includes(origin)) return reply(403,{error:"forbidden"});
   if (req.method === "OPTIONS") return new Response(null,{status:204,headers});
+  // Fail closed before reading any submitted data or calling any provider.
+  if (req.method === "POST" && env("BIDU_WAITLIST_MODE") !== "production") return reply(403,{error:"pilot_closed"});
   const url = env("SUPABASE_URL");
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return reply(503,{error:"unavailable"});
