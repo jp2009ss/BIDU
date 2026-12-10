@@ -40,6 +40,8 @@ def request(path, method="GET", token=None, data=None, admin=False, schema="bidu
             body = res.read()
             return res.status, json.loads(body) if body else None
     except urllib.error.HTTPError as exc:
+        # Do not log response bodies, which may contain sensitive fields.
+        exc.close()
         return exc.code, None
 
 def expect(label, result, codes, predicate=lambda body: True):
@@ -48,16 +50,49 @@ def expect(label, result, codes, predicate=lambda body: True):
     print("PASS HTTP " + label)
     return body
 
-# Set random passwords on existing local seed identities through Auth admin API.
-# No signup, public provisioning or changes to seed/migration. Keys stay in process memory.
+# The seven fixed SQL fixtures are intentionally not login accounts.
+# GoTrue v2.178.0 FindUserByID filters instance_id = zero UUID.
+# Reproduce the original failure with a read-only probe, then create independent
+# HTTP identities through GoTrue itself (including auth.identities).
+def sql(statement):
+    env = {k:v for k,v in os.environ.items() if not k.startswith("PG")}
+    env.update(PGPASSWORD="postgres", PGCONNECT_TIMEOUT="5", PGOPTIONS="-c statement_timeout=10000")
+    result = subprocess.run(["psql","-X","-qAt","-v","ON_ERROR_STOP=1","-h","127.0.0.1","-p","55322","-U","postgres","-d","postgres"],input=statement,text=True,capture_output=True,env=env,timeout=20)
+    assert result.returncode == 0, "local SQL fixture preparation failed"
+    return result.stdout.strip()
+
+legacy = "10000000-0000-4000-8000-000000000001"
+evidence = sql("select count(*) || ':' || count(*) filter (where instance_id is null) || ':' || count(*) filter (where instance_id='00000000-0000-0000-0000-000000000000'::uuid) from auth.users where id='"+legacy+"';")
+assert evidence == "1:1:0", "original seed instance_id hypothesis not confirmed"
+code, _ = request("/auth/v1/admin/users/"+legacy,admin=True)
+assert code == 404, f"original lookup did not reproduce HTTP 404 ({code})"
+print("DIAG seed exists in SQL, instance_id NULL, excluded by GoTrue zero-instance lookup; admin GET returned 404")
+
+identities = {}
 def uid(i):
-    return f"10000000-0000-4000-8000-00000000000{i}"
+    return identities[i]
+
 def provision(i):
     password = secrets.token_urlsafe(32)
-    code, _ = request("/auth/v1/admin/users/" + uid(i), "PUT", data={"password": password, "email_confirm": True}, admin=True)
-    assert code == 200, f"local fixture provisioning failed ({code})"
-    email = f"fixture-{i}@example.invalid"
-    return email, password
+    email = f"http-fixture-{i}@example.invalid"
+    code, body = request("/auth/v1/admin/users","POST",data={"email":email,"password":password,"email_confirm":True},admin=True)
+    assert code == 200 and isinstance(body,dict), f"GoTrue local create failed ({code})"
+    user_id = str(uuid.UUID(body["id"]))
+    assert body.get("email")==email, "unexpected created identity"
+    assert user_id not in identities.values(), "duplicate identity"
+    identities[i] = user_id
+    # Only the disposable app schema is provisioned by privileged loopback SQL.
+    # Never edit Auth internals or grant the service key to application clients.
+    app_status = "suspended" if i == 7 else "active"
+    sql(f"""begin;
+    insert into bidu_mvp.profiles(user_id,display_name,status) values ('{user_id}','HTTP Fixture {i}','{app_status}');
+    insert into bidu_mvp.user_roles(user_id,role) values ('{user_id}','tutor');
+    commit;""")
+    code, user = request("/auth/v1/admin/users/"+user_id,admin=True)
+    assert code == 200 and user.get("id")==user_id, "new identity not discoverable"
+    assert sql(f"select count(*) from auth.identities where user_id='{user_id}' and provider='email';") == "1", "missing GoTrue email identity"
+    print("SETUP GoTrue identity created and retrieved, email identity present: fixture "+str(i))
+    return email,password
 def login(i, email, password):
     body = expect("signed password session fixture " + str(i), request("/auth/v1/token?grant_type=password", "POST", data={"email":email,"password":password}), (200,), lambda b: isinstance(b,dict) and bool(b.get("access_token")) and b.get("user",{}).get("id")==uid(i))
     return body["access_token"]
