@@ -3,6 +3,8 @@ export const LOCAL_API='http://127.0.0.1:55321';
 export type Role='tutor'|'caregiver'|'admin';
 export type PetInput={name:string;species:'dog'|'cat'|'other';size:'small'|'medium'|'large';notes:string|null};
 export type LocalPet=PetInput&{id:string;tutor_id:string};
+export type CaregiverProfile={user_id:string;bio:string|null;review_status:'pending'|'approved'|'rejected'|'suspended'};
+export type LocalSlot={id:string;caregiver_id:string;start_at:string;end_at:string};
 export type Identity={id:string;name:string;roles:Role[]};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function localOrigin(origin:string){return origin==='http://127.0.0.1:4173'||origin==='http://127.0.0.1:5173'}
@@ -56,5 +58,12 @@ export class LocalClient {
  async updateTutorName(name:string){const u=await this.tutorIdentity();const n=name.trim();if(n.length<2||n.length>120)throw Error('Nome inválido.');await this.request('/rest/v1/profiles?user_id=eq.'+u.id,'PATCH',{display_name:n},this.bearer());const confirmed=await this.tutorIdentity();if(confirmed.name!==n)throw Error('Alteração não confirmada.');return confirmed}
  async writeTutorPet(id:string|null,p:PetInput){await this.tutorIdentity();const name=p.name.trim();if((id!==null&&!uuid.test(id))||name.length<2||name.length>80||!['dog','cat','other'].includes(p.species)||!['small','medium','large'].includes(p.size)||(p.notes!==null&&p.notes.length>500))throw Error('Pet inválido.');return this.request('/rest/v1/rpc/save_pet','POST',{p_id:id,p_name:name,p_species:p.species,p_size:p.size,p_notes:p.notes},this.bearer())}
  async removeTutorPet(id:string){await this.tutorIdentity();if(!uuid.test(id))throw Error('Pet inválido.');await this.request('/rest/v1/rpc/delete_pet','POST',{p_id:id},this.bearer())}
+ async caregiverIdentity(){const u=await this.current();if(!u.roles.includes('caregiver'))throw Error('Papel incompatível.');return u}
+ async caregiverProfile():Promise<CaregiverProfile|null>{const u=await this.caregiverIdentity();const rows=await this.request('/rest/v1/caregiver_profiles?select=user_id,bio,review_status','GET',undefined,this.bearer());if(!Array.isArray(rows)||rows.length>1||rows.some(p=>!p||p.user_id!==u.id||!['pending','approved','rejected','suspended'].includes(p.review_status)))throw Error('Resposta incompatível.');return rows[0]??null}
+ async updateCaregiverName(name:string){const u=await this.caregiverIdentity();const n=name.trim();if(n.length<2||n.length>120)throw Error('Nome inválido.');await this.request('/rest/v1/profiles?user_id=eq.'+u.id,'PATCH',{display_name:n},this.bearer());const confirmed=await this.caregiverIdentity();if(confirmed.name!==n)throw Error('Alteração não confirmada.');return confirmed}
+ async saveCaregiverBio(bio:string){await this.caregiverIdentity();if(bio.length>500)throw Error('Biografia inválida.');await this.request('/rest/v1/rpc/save_caregiver','POST',{p_bio:bio.trim()||null},this.bearer());const p=await this.caregiverProfile();if(!p||p.bio!==(bio.trim()||null))throw Error('Alteração não confirmada.');return p}
+ async caregiverSlots():Promise<LocalSlot[]>{const u=await this.caregiverIdentity();const rows=await this.request('/rest/v1/availability_slots?select=id,caregiver_id,start_at,end_at&order=start_at.asc,id.asc','GET',undefined,this.bearer());if(!Array.isArray(rows)||rows.some(s=>!s||s.caregiver_id!==u.id||!uuid.test(s.id)))throw Error('Resposta incompatível.');return rows as LocalSlot[]}
+ async writeCaregiverSlot(id:string|null,start:string,end:string){await this.caregiverIdentity();const a=Date.parse(start),b=Date.parse(end);if((id!==null&&!uuid.test(id))||!Number.isFinite(a)||!Number.isFinite(b)||a<=Date.now()||b<=a)throw Error('Intervalo inválido.');return this.request('/rest/v1/rpc/save_slot','POST',{p_id:id,p_start:new Date(a).toISOString(),p_end:new Date(b).toISOString(),p_delete:false},this.bearer())}
+ async removeCaregiverSlot(id:string){await this.caregiverIdentity();if(!uuid.test(id))throw Error('Intervalo inválido.');return this.request('/rest/v1/rpc/save_slot','POST',{p_id:id,p_start:null,p_end:null,p_delete:true},this.bearer())}
  async logout(){const t=this.token;this.clear();if(t)await this.request('/auth/v1/logout?scope=local','POST',{},t)}
 }
