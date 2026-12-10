@@ -36,7 +36,7 @@ jobs:
       - name: Install Chromium
         run: cd app && npx --no-install playwright install --with-deps chromium
       - name: Isolated site browser tests
-        run: node app/node_modules/@playwright/test/cli.js test --config=tests/site-browser.config.cjs
+        run: node app/node_modules/@playwright/test/cli.js test --config=tests/site-browser.config.cjs --reporter=list,github
       - name: Read-only production smoke benchmark (BIDU PR only)
         if: github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository
         run: node tests/waitlist-smoke.mjs
