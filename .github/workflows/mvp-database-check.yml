@@ -47,6 +47,27 @@ jobs:
         run: python3 test-concurrency.py
       - name: Verify HTTP authentication and RLS on disposable stack
         run: python3 test-auth-http.py
+      - name: Prepare disposable browser identities
+        env:
+          BIDU_LOCAL_FIXTURES: ${{ runner.temp }}/bidu-local-fixtures.json
+        run: python3 provision-local-browser.py
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+      - name: Build local integration frontend
+        working-directory: app
+        run: npm run build
+      - name: Install Chromium for local integration
+        working-directory: app
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Browser integration with real local Auth and RLS
+        working-directory: app
+        env:
+          BIDU_LOCAL_FIXTURES: ${{ runner.temp }}/bidu-local-fixtures.json
+        run: npx --no-install playwright test --config local-integration.config.ts
+      - name: Remove disposable credentials
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/bidu-local-fixtures.json"
       - name: Stop disposable stack
         if: always()
         timeout-minutes: 1

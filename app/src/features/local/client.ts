@@ -1,0 +1,49 @@
+// Local-only transport. No remote URL, service key, persistence or refresh token.
+export const LOCAL_API='http://127.0.0.1:55321';
+export type Role='tutor'|'caregiver'|'admin';
+export type Identity={id:string;name:string;roles:Role[]};
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function localOrigin(origin:string){return origin==='http://127.0.0.1:4173'||origin==='http://127.0.0.1:5173'}
+export function publicKey(key:string){
+ if(/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))return true;
+ try{const parts=key.split('.');if(parts.length!==3||!parts[2])return false;return JSON.parse(atob(parts[1]!.replace(/-/g,'+').replace(/_/g,'/'))).role==='anon'}catch{return false}
+}
+export function identity(id:string,profiles:unknown,roles:unknown):Identity{
+ if(!uuid.test(id)||!Array.isArray(profiles)||profiles.length!==1||!Array.isArray(roles)||!roles.length)throw Error('Identidade indisponível.');
+ const p=profiles[0];if(p.user_id!==id||p.status!=='active'||typeof p.display_name!=='string')throw Error('Identidade indisponível.');
+ const r=roles.map(x=>{if(x.user_id!==id||!['tutor','caregiver','admin'].includes(x.role))throw Error('Papel inválido.');return x.role as Role});
+ if(new Set(r).size!==r.length||(r.includes('admin')&&r.length!==1))throw Error('Papéis incompatíveis.');
+ return {id,name:p.display_name,roles:r};
+}
+export class LocalClient {
+ private token:string|null=null;
+ private expires=0;
+ private generation=0;
+ constructor(private key:string,origin:string,private transport:typeof fetch=fetch){if(!localOrigin(origin)||!publicKey(key))throw Error('Ambiente local ou chave pública inválida.')}
+ clear(){this.generation++;this.token=null;this.expires=0}
+ private async request(path:string,method='GET',body?:unknown,token?:string):Promise<unknown>{
+  const res=await this.transport(LOCAL_API+path,{method,redirect:'error',cache:'no-store',credentials:'omit',headers:{apikey:this.key,Authorization:'Bearer '+(token??this.key),'Content-Type':'application/json',...(path.startsWith('/rest/')?{'Accept-Profile':'bidu_mvp','Content-Profile':'bidu_mvp'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(10000)});
+  if(!res.ok)throw Error('Operação recusada pelo servidor ('+res.status+').');
+  return res.status===204?null:await res.json();
+ }
+ private bearer(){if(!this.token||Date.now()>=this.expires){this.clear();throw Error('Sessão encerrada. Entre novamente.')}return this.token}
+ async login(email:string,password:string):Promise<Identity>{
+  this.clear();const g=this.generation;
+  if(!/^[a-z0-9._+-]+@example\.invalid$/i.test(email.trim()))throw Error('Use apenas conta sintética local.');
+  try{
+   const s=await this.request('/auth/v1/token?grant_type=password','POST',{email:email.trim(),password}) as {access_token?:string;expires_in?:number};
+   if(typeof s.access_token!=='string'||s.access_token.split('.').length!==3||typeof s.expires_in!=='number'||!Number.isFinite(s.expires_in)||s.expires_in<=0)throw Error('Sessão inválida.');
+   const u=await this.request('/auth/v1/user','GET',undefined,s.access_token) as {id:string};
+   const p=await this.request('/rest/v1/profiles?select=user_id,display_name,status','GET',undefined,s.access_token);
+   const r=await this.request('/rest/v1/user_roles?select=user_id,role','GET',undefined,s.access_token);
+   const result=identity(u.id,p,r);if(g!==this.generation)throw Error('Sessão cancelada.');
+   this.token=s.access_token;this.expires=Date.now()+Math.min(s.expires_in,3600)*1000;return result;
+  }catch(e){if(g===this.generation)this.clear();throw e}
+ }
+ async current(){const t=this.bearer(),g=this.generation;try{const u=await this.request('/auth/v1/user','GET',undefined,t) as {id:string};const p=await this.request('/rest/v1/profiles?select=user_id,display_name,status','GET',undefined,t);const r=await this.request('/rest/v1/user_roles?select=user_id,role','GET',undefined,t);const value=identity(u.id,p,r);if(g!==this.generation)throw Error('Sessão cancelada.');return value}catch(e){if(g===this.generation)this.clear();throw e}}
+ async pets(){const t=this.bearer();return this.request('/rest/v1/pets?select=id,tutor_id,name,species,size','GET',undefined,t)}
+ async caregiver(){const t=this.bearer();return this.request('/rest/v1/caregiver_profiles?select=user_id,bio,review_status','GET',undefined,t)}
+ async privacy(){return this.request('/rest/v1/rpc/my_privacy_events','POST',{},this.bearer())}
+ async savePet(name:string){return this.request('/rest/v1/rpc/save_pet','POST',{p_id:null,p_name:name,p_species:'dog',p_size:'small',p_notes:null},this.bearer())}
+ async logout(){const t=this.token;this.clear();if(t)await this.request('/auth/v1/logout?scope=local','POST',{},t)}
+}
