@@ -14,3 +14,6 @@ Revisão: 09/12/2026. **Minuta operacional para piloto com dados fictícios; apr
 Fluxo: navegador → Render (site) → Supabase Edge → Cloudflare Siteverify (token) → PostgreSQL; contador retorna total. Não há armazenamento de formulário no navegador nem Pixel ativo. O site não opera passeios, pagamentos ou rastreamento real. Validar inventário e bases por finalidade antes do lançamento; registrar responsável, aprovação, destinatários e revisão. Base legal do tratamento e mecanismo de transferência são avaliações distintas.
 
 Referência: [LGPD, arts. 6, 7, 9, 33 e 37](https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm).
+
+## Revisão proposta v4
+WhatsApp opcional; e-mail, nome e perfil obrigatórios. Não coletar parâmetros UTM no frontend nem persistir atribuição individual no backend; campos legados source/campaign vazios para v4. Consentimento explícito, versão v4 exigida e persistida pelo servidor, data gerada no banco; registros v2/v3 não alterados. Retenção de 180 dias aprovada, exceções legais e fornecedores ainda pendentes.

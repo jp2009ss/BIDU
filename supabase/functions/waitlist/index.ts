@@ -74,9 +74,10 @@ export function createWaitlistHandler() {
     if (!d || typeof d !== "object" || Array.isArray(d)) return reply(400,{error:"invalid"});
     const nome = typeof d.nome==="string" ? d.nome.trim() : "";
     const email = typeof d.email==="string" ? d.email.trim().toLowerCase() : "";
-    let phone = typeof d.whatsapp==="string" ? d.whatsapp : "";
-    if (phone.length===10 || phone.length===11) phone="55"+phone;
-    if (nome.length<2 || nome.length>120 || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^55[1-9][0-9]{9,10}$/.test(phone) || !["Tutor","Cuidador"].includes(d.perfil) || d.consent!==true) return reply(400,{error:"invalid"});
+    if (d.whatsapp != null && typeof d.whatsapp !== "string") return reply(400,{error:"invalid"});
+    let phone: string | null = typeof d.whatsapp === "string" && d.whatsapp !== "" ? d.whatsapp : null;
+    if (phone !== null && (phone.length===10 || phone.length===11)) phone="55"+phone;
+    if (nome.length<2 || nome.length>120 || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (phone !== null && !/^55[1-9][0-9]{9,10}$/.test(phone)) || !["Tutor","Cuidador"].includes(d.perfil) || d.consent!==true || d.consent_version!=="waitlist-v4") return reply(400,{error:"invalid"});
     if (typeof d.captcha !== "string" || d.captcha.length < 1 || d.captcha.length > 2048) return reply(400,{error:"captcha"});
     const blocked = await limit("verify"); if (blocked) return blocked;
     const verification = await call("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",body:new URLSearchParams({secret,response:d.captcha}),signal:AbortSignal.timeout(5000)});
@@ -84,8 +85,7 @@ export function createWaitlistHandler() {
     const verdict = await verification.json();
     if (verdict.success !== true || verdict.action !== "waitlist" || verdict.hostname !== new URL(origin).hostname) return reply(400,{error:"captcha"});
     const writeBlocked = await limit("write"); if (writeBlocked) return writeBlocked;
-    const short = (v:unknown) => typeof v==="string" && /^[a-zA-Z0-9_-]{1,100}$/.test(v) ? v : "";
-    const r = await call(api+"?on_conflict=email",{method:"POST",headers:{...auth,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify({nome,email,whatsapp:phone,perfil:d.perfil,source:short(d.source),campaign:short(d.campaign),consent_version:"waitlist-v3"}),signal:AbortSignal.timeout(5000)});
+    const r = await call(api+"?on_conflict=email",{method:"POST",headers:{...auth,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify({nome,email,whatsapp:phone,perfil:d.perfil,source:"",campaign:"",consent_version:"waitlist-v4"}),signal:AbortSignal.timeout(5000)});
     if (!r.ok) return reply(503,{error:"unavailable"});
     generation++; cached=undefined; pending=undefined;
     return reply(200,{accepted:true});

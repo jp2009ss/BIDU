@@ -14,3 +14,6 @@ Guardar em local privado com acesso restrito: decisões de bases legais, versõe
 ## Referências
 - [LGPD, arts. 6, 7, 8, 9, 18, 37, 41, 46 e 50](https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm).
 - [Regulamentações ANPD](https://www.gov.br/anpd/pt-br/acesso-a-informacao/institucional/atos-normativos/regulamentacoes_anpd/) — Resoluções 2/2022, 15/2024, 18/2024 e 19/2024.
+
+## Decisões SITE.3 (10/12/2026)
+Controlador identificado: João Pedro Souza Santos; autorização de publicação do nome e uso do contato BIDU@gmail.com confirmadas. WhatsApp opcional, retenção de 180 dias aprovada e remoção da atribuição UTM individual em novos cadastros v4. Validação do contato, fornecedores, exceções de retenção, segurança administrativa, revisão jurídica e abertura expressa permanecem pendentes. A versão anterior continua histórica; não reescrever consentimentos.

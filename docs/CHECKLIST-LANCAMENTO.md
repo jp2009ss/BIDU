@@ -15,3 +15,6 @@ Revisão: 09/12/2026. **Minuta operacional para piloto com dados fictícios; apr
 
 ## Registro de decisão
 Data, versão/commit, responsável, evidências privadas, pendências, decisão (bloqueado/aprovado), próxima revisão. Estado inicial: BLOQUEADO para dados reais. Nenhuma aprovação jurídica presumida.
+
+## Decisões registradas SITE.3
+Identificação e autorização de publicação do nome aprovadas; teste do canal ainda pendente. WhatsApp opcional, 180 dias e remoção de UTMs aprovados. Nenhuma autorização de coleta real; manter todos os demais itens abertos até comprovação. A mudança v4 exige SQL, Edge Function e frontend coordenados, homologados localmente antes de qualquer implantação remota autorizada.
