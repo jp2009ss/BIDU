@@ -31,6 +31,8 @@ jobs:
         with:
           deno-version: v2.5.6
       - run: deno test tests/waitlist-api.test.ts
+      - name: PostgreSQL disposable privacy v4 contract
+        run: bash tests/privacy-v4-postgres.sh
       - name: Install locked browser dependencies
         run: npm --prefix app ci --no-audit --no-fund
       - name: Install Chromium
