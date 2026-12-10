@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'lista*'
+      - 'style.css'
+      - 'cookies.js'
       - 'index.html'
       - 'script.js'
       - 'privacidade.html'
@@ -11,6 +13,9 @@ on:
       - 'supabase/**'
       - 'tests/**'
       - '.github/workflows/waitlist-check.yml'
+concurrency:
+  group: waitlist-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -30,5 +35,5 @@ jobs:
         if: github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository
         run: node tests/waitlist-smoke.mjs
       - name: Verify deployed pilot closure (BIDU PR only)
-        if: github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event.pull_request.head.repo.full_name == github.repository
         run: node tests/waitlist-pilot-smoke.mjs
