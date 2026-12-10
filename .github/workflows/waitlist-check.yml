@@ -29,3 +29,6 @@ jobs:
       - name: Read-only production smoke benchmark (BIDU PR only)
         if: github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository
         run: node tests/waitlist-smoke.mjs
+      - name: Verify deployed pilot closure (BIDU PR only)
+        if: github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository
+        run: node tests/waitlist-pilot-smoke.mjs
