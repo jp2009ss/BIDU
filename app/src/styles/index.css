@@ -26,12 +26,12 @@
   --focus:#F4A25A;
 }
 * {box-sizing:border-box}
-body {margin:0;min-width:280px;background:var(--canvas);color:var(--ink)}
-a {color:var(--link);text-underline-offset:4px}
+body {margin:0;min-width:0;background:var(--canvas);color:var(--ink)}
+a {overflow-wrap:anywhere;color:var(--link);text-underline-offset:4px}
 button,input,select {font:inherit}
 :focus-visible {outline:3px solid var(--focus);outline-offset:3px}
-input,select {background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:48px;width:100%;padding:12px}
-input[type=checkbox] {width:20px;height:20px;min-height:20px;accent-color:#963C0E}
+input,select {min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:48px;width:100%;padding:12px}
+input[type=checkbox] {flex:none;width:20px;height:20px;min-height:20px;accent-color:#963C0E}
 button:disabled {opacity:.65;cursor:not-allowed}
 @layer components {
  .action {@apply inline-flex min-h-12 items-center justify-center rounded-xl px-5 py-3 font-bold;}
@@ -42,3 +42,5 @@ button:disabled {opacity:.65;cursor:not-allowed}
  .muted {@apply text-sm text-muted;}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+main,section,article,form {min-width:0;overflow-wrap:anywhere}
