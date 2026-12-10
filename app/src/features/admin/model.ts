@@ -57,3 +57,14 @@ export function execute(s:State,c:Command):Result{
  // No mutation of reservations on suspension/revocation. Return only scoped snapshots.
  return {state,...(c.kind==='support_read'?{profile:{...next,roles:[...next.roles]}}:{}),...(c.kind==='audit_read'?{events:state.audit.filter(e=>e.target===p.id).map(e=>({...e}))}:{})};
 }
+
+// One synchronous transaction queue per demo session. No stale render snapshot
+// is used as the source for subsequent commands, including audited reads.
+export function createAdminStore(seed:State=initialState()){
+ let current=seed;
+ return {snapshot:()=>current,dispatch:(command:Command):Result=>{
+  const result=execute(current,command);
+  if(!result.error)current=result.state;
+  return result;
+ }};
+}
