@@ -83,7 +83,7 @@
         "timeout-callback":captchaError
       });
       loadingCaptcha = false;
-    } catch { captchaError(); }
+    } catch { widget=undefined; captchaError(); }
   }
   function loadCaptcha() {
     if (!registrationEnabled || !configured || completed || loadingCaptcha) return;
@@ -94,7 +94,7 @@
     const script=document.createElement("script");
     script.id="turnstile-loader";
     script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.onload=renderCaptcha;
+    script.onload=()=>{script.remove();renderCaptcha();};
     script.onerror=()=>{script.remove();captchaError();};
     document.head.append(script);
   }

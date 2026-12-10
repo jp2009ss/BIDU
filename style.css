@@ -527,3 +527,9 @@ button.btn {
 .route.paused #rt {
   animation-play-state: paused;
 }
+/* SITE.2: allow narrow-screen rank labels and legal pages to wrap. */
+.stairs span { min-width:0; overflow-wrap:anywhere; }
+.stairs span:nth-child(4) { color:var(--ink); }
+footer { overflow-wrap:anywhere; }
+.legal-content { overflow-wrap:anywhere; }
+@media (max-width:480px) { .stairs { gap:6px; } .stairs span { padding:.25rem; font-size:.8rem; } .cta .btn { max-width:100%; } }

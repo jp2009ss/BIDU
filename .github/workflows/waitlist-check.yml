@@ -21,7 +21,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -31,6 +31,12 @@ jobs:
         with:
           deno-version: v2.5.6
       - run: deno test tests/waitlist-api.test.ts
+      - name: Install locked browser dependencies
+        run: npm --prefix app ci --no-audit --no-fund
+      - name: Install Chromium
+        run: cd app && npx --no-install playwright install --with-deps chromium
+      - name: Isolated site browser tests
+        run: node app/node_modules/@playwright/test/cli.js test --config=tests/site-browser.config.cjs
       - name: Read-only production smoke benchmark (BIDU PR only)
         if: github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository
         run: node tests/waitlist-smoke.mjs
