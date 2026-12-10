@@ -12,7 +12,9 @@ export function createWaitlistHandler() {
   if (!allowed.includes(origin)) return reply(403,{error:"forbidden"});
   if (req.method === "OPTIONS") return new Response(null,{status:204,headers});
   // Fail closed before reading any submitted data or calling any provider.
-  if (req.method === "POST" && env("BIDU_WAITLIST_MODE") !== "production") return reply(403,{error:"pilot_closed"});
+  const closed = () => env("BIDU_WAITLIST_MODE") !== "production";
+  const closedReply = () => reply(403,{error:"pilot_closed"});
+  if (req.method === "POST" && closed()) return closedReply();
   const url = env("SUPABASE_URL");
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return reply(503,{error:"unavailable"});
@@ -63,6 +65,7 @@ export function createWaitlistHandler() {
         })]);
       } catch { return reply(408,{error:"timeout"}); }
       finally { if(cancelRead) deadline.removeEventListener("abort",cancelRead); }
+      if (closed()) { void reader.cancel().catch(()=>{}); return closedReply(); }
       const {done,value}=chunk;
       if (done) break;
       size += value.byteLength;
@@ -79,12 +82,21 @@ export function createWaitlistHandler() {
     if (phone !== null && (phone.length===10 || phone.length===11)) phone="55"+phone;
     if (nome.length<2 || nome.length>120 || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (phone !== null && !/^55[1-9][0-9]{9,10}$/.test(phone)) || !["Tutor","Cuidador"].includes(d.perfil) || d.consent!==true || d.consent_version!=="waitlist-v4") return reply(400,{error:"invalid"});
     if (typeof d.captcha !== "string" || d.captcha.length < 1 || d.captcha.length > 2048) return reply(400,{error:"captcha"});
-    const blocked = await limit("verify"); if (blocked) return blocked;
+    if (closed()) return closedReply();
+    const blocked = await limit("verify");
+    if (closed()) return closedReply();
+    if (blocked) return blocked;
     const verification = await call("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",body:new URLSearchParams({secret,response:d.captcha}),signal:AbortSignal.timeout(5000)});
+    if (closed()) return closedReply();
     if (!verification.ok) return reply(503,{error:"unavailable"});
     const verdict = await verification.json();
+    if (closed()) return closedReply();
     if (verdict.success !== true || verdict.action !== "waitlist" || verdict.hostname !== new URL(origin).hostname) return reply(400,{error:"captcha"});
-    const writeBlocked = await limit("write"); if (writeBlocked) return writeBlocked;
+    const writeBlocked = await limit("write");
+    if (closed()) return closedReply();
+    if (writeBlocked) return writeBlocked;
+    // Last local check before dispatch; a dispatched insert cannot be recalled.
+    if (closed()) return closedReply();
     const r = await call(api+"?on_conflict=email",{method:"POST",headers:{...auth,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify({nome,email,whatsapp:phone,perfil:d.perfil,source:"",campaign:"",consent_version:"waitlist-v4"}),signal:AbortSignal.timeout(5000)});
     if (!r.ok) return reply(503,{error:"unavailable"});
     generation++; cached=undefined; pending=undefined;
