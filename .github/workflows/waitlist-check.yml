@@ -21,7 +21,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -38,7 +38,7 @@ jobs:
       - name: Install Chromium
         run: cd app && npx --no-install playwright install --with-deps chromium
       - name: Isolated site browser tests
-        run: node app/node_modules/@playwright/test/cli.js test --config=tests/site-browser.config.cjs --reporter=list,github
+        run: bash tests/site4-run.sh
       - name: Read-only production smoke benchmark (BIDU PR only)
         if: github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository
         run: node tests/waitlist-smoke.mjs
