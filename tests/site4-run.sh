@@ -290,3 +290,56 @@ assert.equal(count('site56-missing@example.invalid'),'0');
 console.log('SITE56 PASS 05 missing gate row fails closed');
 console.log('SITE56_GATE_PASS: 5/5');
 JS
+
+# Reverse lock order: an insert already holding the gate lock can commit before closure.
+# The administrator must not report closure until its transaction commits.
+db -c "INSERT INTO site56_private.gate(id,opened) VALUES(true,true)"
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import {spawn,spawnSync} from 'node:child_process';
+const c=process.env.BIDU_SITE4_CONTAINER;
+assert.match(c,/^bidu-site4-[0-9]+$/);
+const args=['exec','-i',c,'psql','-X','-At','-v','ON_ERROR_STOP=1','-U','postgres','-d','site4'];
+function sql(query,ok=true){
+ const r=spawnSync('docker',[...args,'-c',query],{encoding:'utf8',timeout:15000});
+ assert.ifError(r.error);
+ if(ok)assert.equal(r.status,0,r.stderr);else assert.notEqual(r.status,0);
+ return r;
+}
+const insert=(email)=>"SET ROLE service_role; INSERT INTO public.waitlist(nome,email,whatsapp,perfil,source,campaign,consent_version) VALUES ('Synthetic gate','"+email+"',null,'Tutor','','','waitlist-v4')";
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const writer=spawn('docker',args,{stdio:['pipe','pipe','pipe']});
+let out='',err='';
+writer.stdout.on('data',b=>out+=b);writer.stderr.on('data',b=>err+=b);
+const done=new Promise((resolve,reject)=>{writer.once('error',reject);writer.once('close',resolve);});
+let closer;
+try{
+ writer.stdin.write("BEGIN; "+insert('site57-before@example.invalid')+"; SELECT 'WRITER_LOCKED';\n");
+ for(let i=0;i<100&&!out.includes('WRITER_LOCKED');i++)await sleep(50);
+ assert(out.includes('WRITER_LOCKED'),err);
+ const timeout=sql("SET lock_timeout='250ms'; UPDATE site56_private.gate SET opened=false",false);
+ assert.match(timeout.stderr,/lock timeout/);
+ assert.equal(sql("SELECT opened FROM site56_private.gate").stdout.trim(),'t');
+ console.log('SITE57 PASS 01 closure timeout does not falsely report closed');
+ closer=spawn('docker',[...args,'-c',"SET lock_timeout='8s'; UPDATE site56_private.gate SET opened=false /* site57_closer */"],{stdio:['ignore','pipe','pipe']});
+ let cerr='';closer.stderr.on('data',b=>cerr+=b);
+ const cd=new Promise((resolve,reject)=>{closer.once('error',reject);closer.once('close',resolve);});
+ let waiting=false;
+ for(let i=0;i<60;i++){
+  if(Number(sql("SELECT count(*) FROM pg_stat_activity WHERE datname='site4' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%site57_closer%'").stdout.trim())>0){waiting=true;break;}
+  await sleep(50);
+ }
+ assert(waiting,'closure must wait for existing writer');
+ writer.stdin.end('COMMIT;\n');
+ assert.equal(await done,0,err);assert.equal(await cd,0,cerr);
+ assert.equal(sql("SELECT count(*) FROM public.waitlist WHERE email='site57-before@example.invalid'").stdout.trim(),'1');
+ assert.equal(sql("SELECT opened FROM site56_private.gate").stdout.trim(),'f');
+ console.log('SITE57 PASS 02 earlier writer commits before acknowledged closure');
+ assert.match(sql(insert('site57-after@example.invalid'),false).stderr,/collection closed/);
+ assert.equal(sql("SELECT count(*) FROM public.waitlist WHERE email='site57-after@example.invalid'").stdout.trim(),'0');
+ console.log('SITE57 PASS 03 no later insert after committed closure');
+}finally{
+ writer.stdin.destroy();writer.kill();if(closer)closer.kill();
+}
+console.log('SITE57_LOCK_PASS: 3/3');
+JS
