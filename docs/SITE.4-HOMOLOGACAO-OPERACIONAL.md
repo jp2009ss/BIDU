@@ -18,3 +18,9 @@ Usar identificadores sintéticos em ambiente isolado, nunca dados de terceiros. 
 
 ## Regra de decisão
 Nenhum item pendente equivale a aprovado. Se não houver evidência suficiente, manter inscrições bloqueadas. A aprovação de merge, implantação e abertura são decisões independentes. Não alterar banco remoto, não contratar serviços pagos, preservar PRs #10 e #13. Não publicar evidências individuais, capturas administrativas ou credenciais neste repositório público.
+
+## Evidência técnica SITE.4 e SITE.4.1
+Workflow [48629670236](https://github.com/jp2009ss/BIDU/actions/runs/48629670236), segunda tentativa: 70 verificações aprovadas. Workflow [48630782729](https://github.com/jp2009ss/BIDU/actions/runs/48630782729), commit 288ec661f1c8d3a7825b3b350eb35a8f5f0401c8: 77 verificações aprovadas (9 Node, 22 Deno, 15 SQL/cron, 16 Playwright, 7 concorrência/exclusão e 8 smoke público). Contador público zero antes e depois. Formulário e handler reais com adaptador REST de teste, CAPTCHA e quotas simulados, banco descartável. Não equivale a teste integral dos provedores reais.
+
+## SITE.4.2 — Recuperação e revogação
+Três asserções adicionais de falhas antes/depois do commit e recuperação sem duplicar ou sobrescrever consentimento foram implementadas; execução CI pendente. Meta 80 verificações. Revogação não equivale automaticamente a exclusão: antes de ativar comunicações, definir um mecanismo de supressão de envios, procedimento de identidade verificada e conservação legal, e comprovar que todos os canais respeitam a revogação. Atualmente não há envio automático ativo nem mecanismo de supressão operacional homologado. Não declarar revogação aprovada somente com testes de exclusão SQL. Validar o procedimento com casos fictícios, incluindo nova inscrição voluntária, falha de operação e restauração de backup; nenhuma alteração remota autorizada.
