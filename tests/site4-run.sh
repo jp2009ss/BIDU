@@ -119,3 +119,7 @@ BEGIN
 END $test$;
 SQL
 echo 'SITE4_RECOVERY_PASS: 3/3'
+
+# Model-only revocation exercise, rolled back; no production schema change.
+db < tests/site4-revocation.sql
+echo 'SITE4_REVOCATION_MODEL_PASS: 4/4'
