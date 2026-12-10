@@ -1,6 +1,8 @@
 -- Executor is not table owner and does not bypass RLS. Only named RPCs are granted.
 create role bidu_mvp_executor nologin noinherit nobypassrls;
 grant usage on schema bidu_mvp,bidu_mvp_private,auth to bidu_mvp_executor;
+grant create on schema bidu_mvp,bidu_mvp_private to bidu_mvp_executor;
+grant bidu_mvp_executor to postgres;
 grant execute on function auth.uid() to bidu_mvp_executor;
 revoke all on schema bidu_mvp,bidu_mvp_private from public,anon,authenticated,service_role;
 revoke all on all tables in schema bidu_mvp,bidu_mvp_private from public,anon,authenticated,service_role;

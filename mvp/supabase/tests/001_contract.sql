@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public,pg_catalog;
-select plan(8);
+select plan(15);
 select is((select count(*)::integer from pg_tables where schemaname in ('bidu_mvp','bidu_mvp_private')),10,'ten tables');
 select is((select count(*)::integer from pg_tables where schemaname in ('bidu_mvp','bidu_mvp_private') and rowsecurity),10,'all RLS enabled');
 select ok(not has_schema_privilege('anon','bidu_mvp','USAGE'),'anon has no schema access');
@@ -11,5 +11,12 @@ select ok(not has_column_privilege('authenticated','bidu_mvp.walks','request_fin
 select ok(not has_table_privilege('authenticated','bidu_mvp_private.admin_events','SELECT'),'private audit denied');
 select ok(not has_function_privilege('authenticated','bidu_mvp_private.system_transition(uuid,bidu_mvp.walk_status,bigint,uuid)','EXECUTE'),'system RPC denied');
 select is((select count(*)::integer from bidu_mvp.profiles),7,'seven synthetic profiles');
+select is((select count(*)::integer from bidu_mvp.user_roles),8,'eight role assignments');
+select is((select count(*)::integer from bidu_mvp.pets),3,'three synthetic pets');
+select is((select count(*)::integer from bidu_mvp.caregiver_profiles where review_status='approved'),3,'three approved fixture caregivers');
+select is((select count(*)::integer from bidu_mvp.availability_slots),3,'three synthetic slots');
+select is((select count(*)::integer from bidu_mvp.profiles where status='suspended'),1,'one suspended fixture');
+select is((select count(*)::integer from auth.users where email like 'fixture-%@example.invalid'),7,'seven synthetic auth identities');
+select ok(not exists(select 1 from pg_roles where rolname='bidu_mvp_executor' and (rolcanlogin or rolbypassrls or rolsuper)),'executor cannot login or bypass RLS');
 select * from finish();
 rollback;

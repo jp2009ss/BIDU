@@ -122,4 +122,5 @@ begin
  if f.nspname='bidu_mvp' or f.proname='has_role' then execute format('grant execute on function %s to authenticated',f.sig);end if;
  end loop;
 end $$;
+revoke create on schema bidu_mvp,bidu_mvp_private from bidu_mvp_executor;
 -- system_transition intentionally has no client grant; local postgres operator only.
