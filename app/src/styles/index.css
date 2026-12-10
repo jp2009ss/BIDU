@@ -28,6 +28,9 @@
 * {box-sizing:border-box}
 body {margin:0;min-width:0;background:var(--canvas);color:var(--ink)}
 a {overflow-wrap:anywhere;color:var(--link);text-underline-offset:4px}
+/* Text links must remain identifiable without relying on color alone.
+   Explicit no-underline is reserved for visually distinct controls/branding. */
+a:not(.no-underline) {text-decoration-line:underline}
 button,input,select {font:inherit}
 :focus-visible {outline:3px solid var(--focus);outline-offset:3px}
 input,select {min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:48px;width:100%;padding:12px}
