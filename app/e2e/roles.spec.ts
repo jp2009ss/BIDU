@@ -28,7 +28,7 @@ test('tutor denied caregiver deep links in the same live session',async({page})=
 test('caregiver denied tutor deep links in the same live session',async({page})=>{
  await login(page,'caregiver');
  for(const path of ['/tutor/pets','/tutor/historico']){await hash(page,path);await expect(page).toHaveURL(/#\/cuidador$/);await expect(caregiver(page)).toBeVisible();await expect(tutor(page)).toHaveCount(0)}
- await caregiver(page).getByRole('link',{name:'Disponibilidade'}).click();await expect(page.getByRole('heading',{name:'Disponibilidade'})).toBeVisible();await expect(page).toHaveTitle('BIDU — Área do cuidador');
+ await caregiver(page).getByRole('link',{name:'Disponibilidade'}).click();await expect(page.getByRole('heading',{name:'Disponibilidade',exact:true,level:1})).toBeVisible();await expect(page).toHaveTitle('BIDU — Área do cuidador');
 });
 test('switching roles after logout clears synthetic data and does not persist credentials',async({page})=>{
  await login(page,'tutor');
