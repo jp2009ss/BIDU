@@ -1,0 +1,19 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link,useNavigate } from 'react-router-dom';
+import { DEMO_EMAIL,DEMO_PASSWORD,validDemoLogin } from './validation';
+import { useDemoSession } from './Session';
+export function Login(){
+  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[show,setShow]=useState(false),[error,setError]=useState('');
+  const navigate=useNavigate();const {login}=useDemoSession();
+  function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!validDemoLogin(email,password)){setError('Use as credenciais fictícias indicadas abaixo.');setPassword('');return;}setPassword('');setError('');login();navigate('/tutor',{replace:true});}
+  return <section className="mx-auto max-w-lg panel"><p className="muted">ACESSO DE DEMONSTRAÇÃO</p><h1 className="mt-2 text-3xl font-extrabold">Bem-vindo de volta!</h1><p className="mt-3 text-muted">Experimente a área do tutor com uma conta fictícia. Não use sua senha real.</p>
+    <form className="mt-7 grid gap-5" onSubmit={submit}>
+      <label className="label" htmlFor="email">E-mail fictício<input className="mt-2" id="email" type="email" autoComplete="off" required value={email} onChange={e=>setEmail(e.target.value)} /></label>
+      <div><label className="label" htmlFor="password">Senha de demonstração</label><div className="mt-2 flex gap-2"><input id="password" type={show?'text':'password'} autoComplete="off" required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" className="action secondary" aria-pressed={show} onClick={()=>setShow(v=>!v)}>{show?'Ocultar':'Mostrar'}</button></div></div>
+      {error&&<p role="alert" className="font-semibold">{error}</p>}
+      <button className="action primary" type="submit">Entrar na demonstração</button>
+      <button className="action secondary" type="button" onClick={()=>{setEmail(DEMO_EMAIL);setPassword(DEMO_PASSWORD);setError('')}}>Preencher conta fictícia</button>
+    </form><p className="mt-5 muted">Conta: {DEMO_EMAIL} · Senha: {DEMO_PASSWORD}</p><p className="mt-4 text-sm">Ainda não conhece o BIDU? <Link to="/cadastro">Simular cadastro</Link></p>
+  </section>;
+}
