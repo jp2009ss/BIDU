@@ -1,10 +1,11 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {LocalClient,localOrigin} from './client';
 import type {Identity,Role} from './client';
 export function LocalWorkspace(){
  const client=useRef<LocalClient|null>(null);
  const [key,setKey]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[user,setUser]=useState<Identity|null>(null),[role,setRole]=useState<Role|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[data,setData]=useState<unknown>(null),[name,setName]=useState('');
+ useEffect(()=>()=>{client.current?.clear();client.current=null},[]);
  if(!localOrigin(window.location.origin))return <section className="panel"><h1>Acesso local indisponível</h1></section>;
  async function login(e:FormEvent){e.preventDefault();setBusy(true);setError('');setData(null);try{client.current?.clear();const c=new LocalClient(key,window.location.origin);client.current=c;const u=await c.login(email,password);setUser(u);setRole(u.roles[0]??null)}catch{setUser(null);setRole(null);setError('Acesso local recusado.')}finally{setPassword('');setKey('');setBusy(false)}}
  async function run(action:'read'|'save'|'privacy'){setBusy(true);setError('');setData(null);try{const c=client.current!;const u=await c.current();if(!role||!u.roles.includes(role))throw Error('Papel revogado.');setUser(u);if(action==='save'){if(role!=='tutor')throw Error('Papel incompatível.');await c.savePet(name);setName('');setData(await c.pets())}else if(action==='privacy')setData(await c.privacy());else if(role==='tutor')setData(await c.pets());else if(role==='caregiver')setData(await c.caregiver());}catch{client.current?.clear();setUser(null);setRole(null);setError('Operação recusada. Entre novamente.')}finally{setBusy(false)}}

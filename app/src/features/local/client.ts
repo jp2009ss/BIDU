@@ -19,11 +19,14 @@ export class LocalClient {
  private token:string|null=null;
  private expires=0;
  private generation=0;
- constructor(private key:string,origin:string,private transport:typeof fetch=fetch){if(!localOrigin(origin)||!publicKey(key))throw Error('Ambiente local ou chave pública inválida.')}
+ constructor(private key:string,origin:string,private transport:typeof fetch=(input,init)=>fetch(input,init)){if(!localOrigin(origin)||!publicKey(key))throw Error('Ambiente local ou chave pública inválida.')}
  clear(){this.generation++;this.token=null;this.expires=0}
  private async request(path:string,method='GET',body?:unknown,token?:string):Promise<unknown>{
-  const res=await this.transport(LOCAL_API+path,{method,redirect:'error',cache:'no-store',credentials:'omit',headers:{apikey:this.key,Authorization:'Bearer '+(token??this.key),'Content-Type':'application/json',...(path.startsWith('/rest/')?{'Accept-Profile':'bidu_mvp','Content-Profile':'bidu_mvp'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(10000)});
-  if(!res.ok)throw Error('Operação recusada pelo servidor ('+res.status+').');
+  const stage=path.startsWith('/auth/v1/token')?'token':path.startsWith('/auth/v1/user')?'user':path.startsWith('/rest/v1/profiles')?'profile':path.startsWith('/rest/v1/user_roles')?'roles':path.startsWith('/auth/v1/logout')?'logout':'data';
+  const transport=this.transport;
+  let res:Response;
+  try{res=await transport(LOCAL_API+path,{method,redirect:'error',cache:'no-store',credentials:'omit',headers:{apikey:this.key,Authorization:'Bearer '+(token??this.key),'Content-Type':'application/json',...(path.startsWith('/rest/')?{'Accept-Profile':'bidu_mvp','Content-Profile':'bidu_mvp'}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(10000)});}catch{throw Error('Transporte local indisponível ('+stage+').')}
+  if(!res.ok)throw Error('Operação recusada pelo servidor ('+stage+', HTTP '+res.status+').');
   return res.status===204?null:await res.json();
  }
  private bearer(){if(!this.token||Date.now()>=this.expires){this.clear();throw Error('Sessão encerrada. Entre novamente.')}return this.token}
