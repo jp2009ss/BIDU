@@ -3,6 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <meta name="referrer" content="no-referrer">
     <title>Política de Privacidade – Bidu</title>
     <link rel="stylesheet" href="style.css">
     <style>
@@ -19,26 +21,23 @@
 <body>
     <main class="wrap legal-content" style="padding: 4rem 0;">
         <h1>Política de Privacidade</h1>
-        <p class="meta">Última atualização: 22 de novembro de 2026 | Versão 1.0</p>
+        <p class="meta">Revisão técnica: 9 de dezembro de 2026 | Versão 3 — revisão documental do piloto, pendente de validação jurídica</p>
 
-        <p>A <strong>Bidu Pets Ltda.</strong> ("Bidu", "nós", "nosso") está comprometida em proteger sua privacidade. Esta Política de Privacidade explica como coletamos, usamos, armazenamos e protegemos seus dados pessoais, em conformidade com a <strong>Lei Geral de Proteção de Dados (LGPD – Lei nº 13.709/2018)</strong> e demais legislações aplicáveis.</p>
+        <p>Esta política descreve o tratamento de dados na lista de espera experimental do BIDU. O contato oficial foi informado; a identificação da pessoa física responsável pelo tratamento ainda precisa ser confirmada antes da coleta de dados reais.</p>
 
         <h2>1. Controlador dos Dados</h2>
-        <p><strong>Bidu Pets Ltda.</strong><br>
-        CNPJ: 00.000.000/0001-00<br>
-        E-mail: contato@biduapp.com.br<br>
-        Encarregado (DPO): Privacidade Bidu – privacidade@biduapp.com.br</p>
+        <p><strong>BIDU:</strong> projeto em desenvolvimento, sem CNPJ. A identificação da pessoa física responsável pelo tratamento está pendente. Contato informado: <a href="mailto:BIDU@gmail.com">BIDU@gmail.com</a>. Inscrições suspensas durante o piloto. Não envie dados pessoais; o cadastro pela API deve permanecer bloqueado até autorização formal.</p>
 
         <h2>2. Dados Pessoais Coletados</h2>
         <p>Coletamos apenas os dados estritamente necessários para a finalidade declarada:</p>
         <ul>
-            <li><strong>Dados de identificação:</strong> Nome completo</li>
+            <li><strong>Dados de identificação:</strong> Nome informado</li>
             <li><strong>Dados de contato:</strong> E-mail e número de WhatsApp</li>
             <li><strong>Dados de perfil:</strong> Se você é Tutor ou Cuidador</li>
-            <li><strong>Dados técnicos (automáticos):</strong> Endereço IP, tipo de navegador, páginas acessadas, data/hora de acesso, parâmetros UTM (origem da campanha)</li>
+            <li><strong>Dados técnicos:</strong> origem e campanha (quando informadas), data e versão do consentimento. Provedores de hospedagem e segurança podem processar IP e dados do navegador.</li>
         </ul>
 
-        <h2>3. Finalidades e Bases Legais (LGPD Art. 7º e 11)</h2>
+        <h2>3. Finalidades e Bases Legais (LGPD Art. 7º)</h2>
         <table style="width:100%; border-collapse: collapse; margin: 1rem 0;">
             <thead>
                 <tr style="border-bottom: 2px solid var(--orange);">
@@ -52,12 +51,12 @@
                     <td style="padding: 0.5rem;">Consentimento (Art. 7º, I)</td>
                 </tr>
                 <tr style="border-bottom: 1px solid var(--line);">
-                    <td style="padding: 0.5rem;">Contato via WhatsApp para suporte e onboarding</td>
+                    <td style="padding: 0.5rem;">Avisos de lançamento via WhatsApp (sem onboarding ativo)</td>
                     <td style="padding: 0.5rem;">Consentimento (Art. 7º, I)</td>
                 </tr>
                 <tr style="border-bottom: 1px solid var(--line);">
                     <td style="padding: 0.5rem;">Análise de métricas de aquisição (UTMs)</td>
-                    <td style="padding: 0.5rem;">Legítimo Interesse (Art. 7º, IX)</td>
+                    <td style="padding: 0.5rem;">Finalidade operacional, base legal pendente de validação</td>
                 </tr>
                 <tr style="border-bottom: 1px solid var(--line);">
                     <td style="padding: 0.5rem;">Cumprimento de obrigações legais</td>
@@ -66,27 +65,14 @@
             </tbody>
         </table>
 
-        <h2>4. Compartilhamento de Dados</h2>
-        <p>Não vendemos seus dados. Compartilhamos apenas com:</p>
-        <ul>
-            <li><strong>Meta (Facebook/Instagram):</strong> Para pixel de conversão (anonymizado), se você consentir com cookies de marketing.</li>
-            <li><strong>WhatsApp (Meta):</strong> Quando você clica em "Entrar via WhatsApp", seus dados vão para o chat — veja a <a href="https://www.whatsapp.com/legal/privacy-policy" target="_blank" rel="noopener">Política do WhatsApp</a>.</li>
-            <li><strong>Autoridades legais:</strong> Mediante ordem judicial ou requisição legal válida.</li>
-        </ul>
-
-        <h2>5. Retenção e Exclusão</h2>
-        <ul>
-            <li>Dados da lista de espera: mantidos por <strong>2 anos</strong> após o último contato ou até solicitação de exclusão.</li>
-            <li>Dados de navegação (logs/IP): <strong>6 meses</strong>.</li>
-            <li>Você pode solicitar exclusão a qualquer momento (ver Seção 7).</li>
-        </ul>
-
-        <h2>6. Segurança da Informação</h2>
+        <h2>4. Provedores e compartilhamento</h2><ul><li>Render: hospedagem do site.</li><li>Supabase: API e armazenamento PostgreSQL nos Estados Unidos.</li><li>Cloudflare Turnstile: verificação de segurança do navegador e token anti-bot.</li><li>Google Fonts: fornecimento de fontes.</li></ul><p>O Meta Pixel e o envio automático ao WhatsApp estão desativados. O contato informado usa Gmail, que pode tratar mensagens quando utilizado. Os provedores podem tratar dados técnicos para suas operações.</p>
+<h2>5. Retenção e Exclusão</h2><p>No piloto, o banco operacional elimina automaticamente os cadastros a partir de 180 dias da criação, em rotina diária às 03h00 de Brasília, ou antes mediante solicitação validada de exclusão, ressalvadas as hipóteses legais de conservação. O prazo proposto precisa de aprovação do controlador antes da coleta de dados reais. A rotina atual não distingue registros sujeitos a conservação legal; essa exceção precisa ser implementada quando aplicável antes da coleta real. A eliminação do banco operacional não implica eliminação imediata de backups, logs ou cópias em outros provedores; seus prazos e procedimentos ainda devem ser confirmados.</p>
+<h2>6. Segurança da Informação</h2>
         <p>Adotamos medidas técnicas e organizacionais:</p>
         <ul>
-            <li>HTTPS/TLS 1.3 em todas as páginas</li>
-            <li>Content Security Policy (CSP) ativa</li>
-            <li>Armazenamento local criptografado no navegador (localStorage)</li>
+            <li>HTTPS na hospedagem e na API</li>
+            <li>Content Security Policy (CSP) nas páginas principais</li>
+            <li>Dados do formulário não são armazenados no navegador; o cadastro é armazenado no banco PostgreSQL.</li>
             <li>Acesso restrito a pessoal autorizado</li>
         </ul>
 
@@ -100,31 +86,17 @@
             <li>Portabilidade dos dados</li>
             <li>Eliminação dos dados tratados com consentimento</li>
             <li>Informação sobre compartilhamento</li>
-            <li>Revogação do consentimento</li>
-            <li>Oposição a tratamento baseado em legítimo interesse</li>
+            <li>Revogação gratuita do consentimento e informação sobre a possibilidade de recusá-lo e suas consequências</li><li>Informação sobre entidades com as quais houve compartilhamento e petição à ANPD</li>
+            <li>Oposição a tratamento nas hipóteses legais</li>
         </ul>
-        <p><strong>Como exercer:</strong> Envie e-mail para <a href="mailto:privacidade@biduapp.com.br">privacidade@biduapp.com.br</a> com o assunto "LGPD – Direitos do Titular". Responderemos em até 15 dias.</p>
+        <p><strong>Como exercer:</strong> envie sua solicitação para <a href="mailto:BIDU@gmail.com">BIDU@gmail.com</a>. A operacionalidade do canal deve ser validada antes da abertura comercial. A confirmação de tratamento ou acesso pode ser fornecida de forma simplificada imediatamente ou por declaração completa em até 15 dias, conforme art. 19 da LGPD. A revogação interrompe futuras comunicações baseadas no consentimento, observadas as hipóteses legais de conservação. Você também pode recorrer à <a href="https://www.gov.br/anpd/pt-br/canais_atendimento/cidadao-titular-de-dados/denuncia-peticao-de-titular-referente-lgpd">ANPD</a>.</p>
 
-        <h2>8. Cookies e Tecnologias Similares</h2>
-        <p>Utilizamos:</p>
-        <ul>
-            <li><strong>Essenciais:</strong> Para funcionamento do site (sempre ativos)</li>
-            <li><strong>Analytics/Marketing (Meta Pixel):</strong> Apenas com seu consentimento via banner</li>
-        </ul>
-        <p>Você pode gerenciar preferências nas configurações do seu navegador.</p>
+        <h2>8. Cookies e Tecnologias Similares</h2><p>O site guarda preferências de movimento no navegador. O Turnstile pode usar tecnologias de segurança. Não há Pixel de marketing ativo.</p><h2>9. Transferência Internacional</h2><p>O banco está hospedado nos Estados Unidos (região US West). Os países e os mecanismos jurídicos aplicáveis aos demais provedores, inclusive as garantias exigidas pela Resolução CD/ANPD nº 19/2024, precisam ser confirmados antes da coleta real. Não declaramos que essas transferências já estão regularizadas.</p>
+<h2>10. Alterações nesta Política</h2>
+        <p>Mudanças materiais de finalidade ou consentimento serão avaliadas antes de entrar em vigor, sem presumir autorização para novas finalidades. A versão mais recente estará sempre em <a href="privacidade.html">Política de Privacidade</a>. </p>
 
-        <h2>9. Transferência Internacional</h2>
-        <p>Seus dados podem ser processados pela Meta (EUA) via WhatsApp e Pixel. A Meta adere ao <a href="https://www.dataprivacyframework.gov/" target="_blank" rel="noopener">EU-U.S. Data Privacy Framework</a>, garantindo nível adequado de proteção.</p>
-
-        <h2>10. Alterações nesta Política</h2>
-        <p>Podemos atualizar esta política. A versão mais recente estará sempre em <a href="privacidade.html">biduapp.com/privacidade</a>. Alterações materiais serão comunicadas por e-mail.</p>
-
-        <h2>11. Contato</h2>
-        <p>Dúvidas, reclamações ou solicitações:<br>
-        <a href="mailto:privacidade@biduapp.com.br">privacidade@biduapp.com.br</a><br>
-        Bidu Pets Ltda. – CNPJ 00.000.000/0001-00</p>
-
-        <hr style="margin: 3rem 0; border-color: var(--line);">
+        <h2>11. Contato</h2><p>Contato oficial informado: <a href="mailto:BIDU@gmail.com">BIDU@gmail.com</a>.</p>
+<hr style="margin: 3rem 0; border-color: var(--line);">
         <p style="text-align: center;"><a href="lista.html">← Voltar para a Lista de Espera</a></p>
     </main>
 </body>

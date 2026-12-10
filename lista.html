@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Bidu – Lista de espera & Cadastro</title>
     <meta name="description" content="Entre na lista de espera do Bidu e seja avisado quando os passeios para o seu pet começarem.">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data:; script-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://connect.facebook.net https://wa.me;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://osukasuaygeqkxehmcux.supabase.co https://challenges.cloudflare.com;">
+    <meta name="referrer" content="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;600&display=swap">
@@ -17,9 +18,9 @@
 
       <div id="intro-view">
         <h1>Entre na fila do Bidu.</h1>
-        <p>Estamos preparando o lançamento. Quem entra na lista recebe o aviso assim que os passeios começarem.</p>
+        <p>Estamos preparando o lançamento. As inscrições estão temporariamente suspensas.</p><p role="status">Modo piloto: não envie dados pessoais. A lista de espera ainda não está aberta.</p>
         <div class="count" role="group" aria-labelledby="lbl">
-          <span class="n" id="n" aria-hidden="true">0</span>
+          <span class="n" id="n" aria-hidden="true">—</span>
           <span class="sr" id="srn"></span>
           <span class="l" id="lbl">pessoas na lista</span>
         </div>
@@ -28,33 +29,34 @@
           <img id="mk" src="img/logo.png" alt="" width="44" height="45">
         </div>
         <p class="goal">
-          <span id="first" hidden>Seja a primeira pessoa da lista.</span>
+          <span id="first" hidden>As inscrições ainda não começaram.</span>
           <span id="goalTxt">Meta: 200 pessoas</span>
         </p>
 
         <div class="actions">
-          <button class="btn" id="openFormBtn">Garantir meu lugar na lista</button>
+          <button class="btn" id="openFormBtn" disabled>Inscrições em breve</button>
           <a class="btn ghost" href="index.html">Conhecer o Bidu</a>
         </div>
       </div>
 
       <!-- Formulário de Captura (Lead / CRM / WhatsApp / Planilha) -->
-      <section id="form-section" class="form-card" style="display:none;">
+      <section id="form-section" class="form-card" hidden style="display:none;">
         <h2>Cadastre-se na Lista VIP</h2>
-        <p>Preencha seus dados para receber o acesso antecipado e falar direto com nossa equipe.</p>
+        <p role="note">Modo piloto: inscrições bloqueadas até autorização formal de lançamento.</p>
+        <p>Não preencha nem envie dados pessoais.</p>
 
-        <form id="leadForm" class="lead-form">
+        <form id="leadForm" class="lead-form" method="post" inert>
           <div class="field">
             <label for="nome">Seu Nome</label>
-            <input type="text" id="nome" name="nome" required placeholder="Ex: Maria Silva">
+            <input type="text" id="nome" name="nome" required minlength="2" maxlength="120" autocomplete="name" placeholder="Ex: Maria Silva">
           </div>
           <div class="field">
             <label for="whatsapp">WhatsApp / Telefone</label>
-            <input type="tel" id="whatsapp" name="whatsapp" required placeholder="(11) 99999-9999">
+            <input type="tel" id="whatsapp" name="whatsapp" required maxlength="25" autocomplete="tel" placeholder="(11) 99999-9999">
           </div>
           <div class="field">
             <label for="email">E-mail</label>
-            <input type="email" id="email" name="email" required placeholder="voce@exemplo.com">
+            <input type="email" id="email" name="email" required maxlength="254" autocomplete="email" placeholder="voce@exemplo.com">
           </div>
           <div class="field">
             <label for="perfil">Você é:</label>
@@ -66,20 +68,22 @@
 
           <div class="consent">
             <input type="checkbox" id="consent" name="consent" required>
-            <label for="consent">Li e concordo com a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a> e aceito receber comunicações do Bidu.</label>
+            <label for="consent">Li a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a> e autorizo o registro para a lista de espera e avisos de lançamento.</label>
           </div>
 
+          <div id="captcha"></div>
+          <p id="formStatus" role="status" aria-live="polite"></p>
           <div class="form-actions">
-            <button type="submit" class="btn" id="submitWhatsapp">Entrar via WhatsApp & Salvar</button>
+            <button type="submit" class="btn" id="submitWhatsapp" disabled>Entrar na lista de espera</button>
             <button type="button" class="btn ghost" id="backBtn">Voltar</button>
           </div>
         </form>
 
         <div id="successMessage" hidden class="success-box">
-          <h3>Quase lá!</h3>
-          <p>Toque no botão abaixo para enviar sua mensagem pelo WhatsApp. É ela que confirma a sua entrada na lista.</p>
+          <h3>Solicitação recebida!</h3>
+          <p>Sua solicitação foi processada. Obrigado pelo interesse no Bidu!</p>
           <div class="form-actions" style="justify-content: center;">
-            <a id="waLink" class="btn" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a>
+            <a id="waLink" hidden class="btn" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a>
             <a href="index.html" class="btn ghost">Voltar ao início</a>
           </div>
         </div>
@@ -89,10 +93,11 @@
 
       <footer style="border-top: 1px solid var(--brown); padding-top: 1.5rem; font-size: 0.85rem; color: var(--sand); opacity: 0.8;">
         <p>© 2026 Bidu. <a href="privacidade.html" style="color: inherit;">Privacidade</a> • <a href="termos.html" style="color: inherit;">Termos</a></p>
-        <p>Bidu Pets Ltda. • CNPJ 00.000.000/0001-00</p>
+        <p>BIDU • projeto em desenvolvimento, sem CNPJ • <a href="mailto:BIDU@gmail.com">BIDU@gmail.com</a></p>
       </footer>
     </main>
-    <script src="cookies.js"></script>
+    
+    <script src="waitlist-config.js"></script>
     <script src="lista.js"></script>
   </body>
 </html>
