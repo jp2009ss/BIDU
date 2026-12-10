@@ -13,7 +13,7 @@ export function DemoSessionProvider({children}:{children:ReactNode}){
  function login(role:SessionRole){
   store.current=role==='admin'?createAdminStore():null;
   setAdminState(store.current?.snapshot()??null);
-  setSession({name:role==='tutor'?'Tutor exemplo':'Administrador exemplo',role});
+  setSession({name:({tutor:'Tutor exemplo',caregiver:'Cuidador exemplo',admin:'Administrador exemplo'} as const)[role],role});
  }
  function logout(){store.current=null;setAdminState(null);setSession(null)}
  function dispatchAdmin(command:Command):Result{
