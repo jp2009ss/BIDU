@@ -72,3 +72,5 @@ jobs:
         if: always()
         timeout-minutes: 1
         run: supabase stop --no-backup
+
+# M2.6.1: revalidate consolidated baseline 150f513 in isolated PR CI.
