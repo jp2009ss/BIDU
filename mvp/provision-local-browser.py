@@ -13,7 +13,7 @@ assert val("API_URL") in ("http://127.0.0.1:55321","http://localhost:55321")
 anon,service=val("ANON_KEY"),val("SERVICE_ROLE_KEY")
 assert anon and service and anon!=service
 users={}
-for label,role,status in [("tutor","tutor","active"),("tutor2","tutor","active"),("caregiver","caregiver","active"),("admin","admin","active"),("suspended","tutor","suspended")]:
+for label,role,status in [("tutor","tutor","active"),("tutor2","tutor","active"),("caregiver","caregiver","active"),("caregiver2","caregiver","active"),("admin","admin","active"),("suspended","tutor","suspended")]:
     email=f"browser-{label}@example.invalid"; password=secrets.token_urlsafe(32)
     req=urllib.request.Request("http://127.0.0.1:55321/auth/v1/admin/users",data=json.dumps({"email":email,"password":password,"email_confirm":True,"user_metadata":{"role":"admin" if role!="admin" else "tutor"}}).encode(),headers={"apikey":service,"Authorization":"Bearer "+service,"Content-Type":"application/json"},method="POST")
     with opener.open(req,timeout=10) as res: uid=str(uuid.UUID(json.load(res)["id"]))
