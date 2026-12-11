@@ -12,8 +12,6 @@
     $("availabilityStatus").textContent = "Inscrições abertas.";
     form.inert = false;
   }
-  const params = new URLSearchParams(location.search);
-  const tag = value => /^[a-zA-Z0-9_-]{1,100}$/.test(value || "") ? value : "";
   try { localStorage.removeItem("lastLead"); } catch {}
   let busy = false, ready = false, widget, loadingCaptcha = false, countBusy = false, completed = false;
   submit.disabled = true;
@@ -109,13 +107,12 @@
     const data = {
       captcha: token,
       nome: String(f.get("nome")).trim(),
-      whatsapp: String(f.get("whatsapp")).replace(/\D/g,""),
+      whatsapp: String(f.get("whatsapp")).trim() ? String(f.get("whatsapp")).replace(/\D/g,"") : null,
+      consent_version: "waitlist-v4",
       email: String(f.get("email")).trim().toLowerCase(),
-      perfil: f.get("perfil"), consent: f.get("consent") === "on",
-      source: tag(params.get("utm_source")) || "direto",
-      campaign: tag(params.get("utm_campaign"))
+      perfil: f.get("perfil"), consent: f.get("consent") === "on"
     };
-    if (data.nome.length < 2 || !/^(?:55)?[1-9][0-9][0-9]{8,9}$/.test(data.whatsapp)) {
+    if (data.nome.length < 2 || (data.whatsapp !== null && (!/^[0-9+()\s-]+$/.test(String(f.get("whatsapp"))) || !/^(?:55)?[1-9][0-9][0-9]{8,9}$/.test(data.whatsapp)))) {
       status.textContent = "Confira seu nome e telefone com DDD."; return;
     }
     busy = true; submit.disabled = true; $("backBtn").disabled = true; status.textContent = "Enviando...";

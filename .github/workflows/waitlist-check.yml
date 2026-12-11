@@ -21,22 +21,24 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - run: node --check script.js && node --check lista.js && node --check waitlist-config.js && node --test tests/waitlist.test.cjs
-      - uses: denoland/setup-deno@v2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.5.6
       - run: deno test tests/waitlist-api.test.ts
+      - name: PostgreSQL disposable privacy v4 contract
+        run: bash tests/privacy-v4-postgres.sh
       - name: Install locked browser dependencies
         run: npm --prefix app ci --no-audit --no-fund
       - name: Install Chromium
         run: cd app && npx --no-install playwright install --with-deps chromium
       - name: Isolated site browser tests
-        run: node app/node_modules/@playwright/test/cli.js test --config=tests/site-browser.config.cjs --reporter=list,github
+        run: bash tests/site4-run.sh
       - name: Read-only production smoke benchmark (BIDU PR only)
         if: github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository
         run: node tests/waitlist-smoke.mjs
