@@ -1,0 +1,39 @@
+name: Production CAPTCHA smoke
+on:
+  push:
+    branches: ['test/production-captcha-20261211']
+    paths: ['.github/workflows/production-captcha-smoke.yml']
+permissions: {}
+jobs:
+  captcha:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify rejection and unchanged count
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url = 'https://osukasuaygeqkxehmcux.supabase.co/functions/v1/waitlist';
+          const headers = {Origin:'https://bidu.onrender.com','Content-Type':'application/json'};
+          const count = async () => {
+            const r = await fetch(url,{headers,signal:AbortSignal.timeout(15000)});
+            assert.equal(r.status,200);
+            const b = await r.json();
+            assert.equal(typeof b.count,'number');
+            return b.count;
+          };
+          const before = await count();
+          console.log('Before:',before);
+          const base = {nome:'BIDU CAPTCHA smoke',email:'captcha-smoke@example.invalid',perfil:'Tutor',consent:true,consent_version:'waitlist-v4'};
+          for (const [label,body] of [['missing',base],['invalid',{...base,captcha:'deliberately-invalid-token'}]]) {
+            const r = await fetch(url,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+            const b = await r.json();
+            console.log(label,r.status,b.error);
+            assert.equal(r.status,400);
+            assert.equal(b.error,'captcha');
+          }
+          await new Promise(r=>setTimeout(r,16000));
+          const after = await count();
+          console.log('After:',after);
+          assert.equal(after,before);
+          JS
