@@ -97,7 +97,12 @@ export function createWaitlistHandler() {
     if (writeBlocked) return writeBlocked;
     // Last local check before dispatch; a dispatched insert cannot be recalled.
     if (closed()) return closedReply();
-    const r = await call(api,{method:"POST",headers:{...auth,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({nome,email,whatsapp:phone,perfil:d.perfil,source:"",campaign:"",consent_version:"waitlist-v4"}),signal:AbortSignal.timeout(5000)});
+    const register = () => call(api,{method:"POST",headers:{...auth,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({nome,email,whatsapp:phone,perfil:d.perfil,source:"",campaign:"",consent_version:"waitlist-v4"}),signal:AbortSignal.timeout(5000)});
+    let r = await register();
+    if (!r.ok && (await r.json().catch(() => null))?.code === "40001") {
+      if (closed()) return closedReply();
+      r = await register();
+    }
     if (!r.ok) return reply(503,{error:"unavailable"});
     generation++; cached=undefined; pending=undefined;
     return reply(200,{accepted:true});

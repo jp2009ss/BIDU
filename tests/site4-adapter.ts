@@ -5,7 +5,7 @@ if(!/^bidu-site4-[0-9]+$/.test(name))throw Error("invalid disposable container")
 const origin="http://127.0.0.1:4174";
 const env=(k:string)=>({BIDU_WAITLIST_MODE:"production",BIDU_ALLOWED_ORIGINS:origin,SUPABASE_URL:"https://site4.invalid",SUPABASE_SERVICE_ROLE_KEY:"synthetic",BIDU_TURNSTILE_SECRET:"synthetic"} as Record<string,string>)[k];
 async function sql(query:string){
- const result=await new Deno.Command("docker",{args:["exec",name,"psql","-X","-At","-v","ON_ERROR_STOP=1","-U","postgres","-d","site4","-c",query]}).output();
+ const result=await new Deno.Command("docker",{args:["exec",name,"psql","-X","-qAt","-v","ON_ERROR_STOP=1","-U","postgres","-d","site4","-c",query]}).output();
  if(!result.success)throw Error("disposable SQL failed");
  return new TextDecoder().decode(result.stdout).trim();
 }
@@ -14,7 +14,7 @@ const call:typeof fetch=async(input,init)=>{
  const u=String(input);
  if(u==="https://challenges.cloudflare.com/turnstile/v0/siteverify")return Response.json({success:true,action:"waitlist",hostname:"127.0.0.1"});
  if(u==="https://site4.invalid/rest/v1/rpc/waitlist_allow")return Response.json(true);
- if(u==="https://site4.invalid/rest/v1/rpc/waitlist_public_count")return Response.json(Number(await sql("select count(*) from public.waitlist")));
+ if(u==="https://site4.invalid/rest/v1/rpc/waitlist_public_count")return Response.json(Number(await sql("SET ROLE service_role; SELECT public.waitlist_public_count()")));
  if(u==="https://site4.invalid/rest/v1/rpc/waitlist_register"){
   if(new Headers(init?.headers).get("prefer")!=="return=minimal")throw Error("unexpected insert contract");
   const data=JSON.parse(String(init?.body));

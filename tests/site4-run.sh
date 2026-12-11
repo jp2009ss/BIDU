@@ -19,6 +19,8 @@ SQL
 db < supabase/waitlist-schema.sql
 db < supabase/waitlist-hardening.sql
 db < supabase/waitlist-privacy-v4.sql
+db < supabase/waitlist-rate-limit.sql
+db < supabase/waitlist-api-optimization.sql
 db < supabase/waitlist-registration.sql
 deno run --allow-env=BIDU_SITE4_CONTAINER --allow-net=127.0.0.1:4175 --allow-run=docker tests/site4-adapter.ts &
 pid=$!

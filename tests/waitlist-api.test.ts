@@ -167,3 +167,21 @@ Deno.test("incident: closure while reading request body prevents all provider ca
  const response=await createWaitlistHandler()(request,config,m.fn);
  check(response.status,403);check((await response.json()).error,"pilot_closed");check(m.calls.length,0);
 });
+
+Deno.test("explicit database serialization abort retries once and rechecks pilot closure",async()=>{
+  for (const scenario of ["success","exhausted","closed"]) {
+    let writes=0;
+    const fn:typeof fetch=async(input)=>{
+      const url=String(input);
+      if(url.includes("siteverify")) return Response.json({success:true,action:"waitlist",hostname:"bidu.onrender.com"});
+      if(url.endsWith("waitlist_allow")) return Response.json(true);
+      writes++;
+      return writes===2 && scenario==="success" ? new Response(null,{status:204})
+        : Response.json({code:"40001"},{status:409});
+    };
+    const mode=(key:string)=>scenario==="closed" && writes>0 && key==="BIDU_WAITLIST_MODE" ? "pilot" : env(key);
+    const result=await createWaitlistHandler()(req(valid),mode,fn);
+    check(result.status,scenario==="success" ? 200 : scenario==="closed" ? 403 : 503);
+    check(writes,scenario==="closed" ? 1 : 2);
+  }
+});

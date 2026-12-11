@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
         with:
           version: 2.39.2
       - name: Check CLI and verify versioned migration
@@ -39,7 +39,7 @@ jobs:
       - name: Start isolated Supabase and apply versioned migration and seed
         run: |
           test ! -e supabase/.temp/project-ref
-          supabase start
+          supabase start >/dev/null 2>&1 || { echo "Disposable stack failed to start"; exit 1; }
           supabase migration list --local
       - name: Validate seed and database contract (pgTAP)
         run: supabase test db --local

@@ -46,6 +46,18 @@ alter table bidu_private.recovery_permit enable row level security;
 revoke all on bidu_private.recovery_permit from public, anon, authenticated, service_role;
 revoke all on all tables in schema bidu_history from public, anon, authenticated, service_role;
 
+-- Persist the last accepted head across restarts. A clone has a different target identity.
+create table bidu_private.recovery_receipt (
+  singleton boolean primary key check(singleton),
+  cluster_id bigint not null,
+  database_oid oid not null,
+  sequence bigint not null check(sequence > 0),
+  manifest_hash text not null,
+  reconciled_history bytea not null
+);
+alter table bidu_private.recovery_receipt enable row level security;
+revoke all on bidu_private.recovery_receipt from public, anon, authenticated, service_role;
+
 create function bidu_private.subject_key(address text) returns bytea
 language sql stable strict set search_path = '' as $$
   select sha256(uuid_send(salt) || convert_to(lower(trim(address)), 'UTF8'))
@@ -63,6 +75,8 @@ $$;
 create function bidu_private.lock_campaign() returns void
 language plpgsql set search_path = '' as $$
 begin
+  perform 1 from bidu_collection_private.gate where id for share;
+  if not found then raise exception 'gate unavailable'; end if;
   update bidu_history.campaign set singleton = true where singleton;
   if not found then raise exception 'history unavailable'; end if;
 end;
@@ -72,7 +86,7 @@ language plpgsql security definer set search_path = '' as $$
 begin
   perform bidu_private.lock_campaign();
   if not bidu_private.reconciled() or
-     (select closes_at <= clock_timestamp() from bidu_history.campaign where singleton) then
+     (select clock_timestamp() < starts_at or clock_timestamp() >= closes_at from bidu_history.campaign where singleton) then
     raise exception 'collection closed' using errcode = '55000';
   end if;
   if exists (select from bidu_history.suppression where subject = bidu_private.subject_key(new.email)) then
@@ -197,11 +211,20 @@ $$;
 create function bidu_private.recipients() returns table(email text, whatsapp text)
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform 1 from bidu_collection_private.gate where id for share;
+  if not found then raise exception 'gate unavailable'; end if;
   perform 1 from bidu_history.campaign where singleton for share;
   if not bidu_private.reconciled() then raise exception 'recovery incomplete'; end if;
+  if not exists (select from bidu_history.campaign where singleton and
+                 starts_at <= clock_timestamp() and clock_timestamp() < closes_at) then return; end if;
   return query select w.email,w.whatsapp from public.waitlist w where w.created_at > clock_timestamp()-interval '180 days'
     and not exists (select from bidu_history.suppression s where s.subject=bidu_private.subject_key(w.email));
 end;
+$$;
+-- Revalidate each queued address immediately before handing it to the provider.
+create function bidu_private.recipient_for_dispatch(address text) returns table(email text, whatsapp text)
+language sql volatile security invoker set search_path = '' as $$
+  select r.email,r.whatsapp from bidu_private.recipients() r where r.email=lower(trim(address))
 $$;
 revoke all on all functions in schema bidu_private from public, anon, authenticated, service_role;
 -- Group roles have no login and no default members.
@@ -211,7 +234,7 @@ grant usage on schema bidu_private to bidu_privacy_operator, bidu_communications
 grant execute on function bidu_private.withdraw(text,text),
   bidu_private.hold_evidence(text,text,timestamptz,timestamptz),
   bidu_private.review_evidence(text,timestamptz) to bidu_privacy_operator;
-grant execute on function bidu_private.recipients() to bidu_communications;
+grant execute on function bidu_private.recipients(), bidu_private.recipient_for_dispatch(text) to bidu_communications;
 revoke all on public.waitlist from public, anon, authenticated, service_role;
 
 create or replace function public.waitlist_public_count() returns bigint language sql stable
